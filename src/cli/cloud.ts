@@ -7,6 +7,7 @@
  * runtime's own `fetch`, adds no dependency, and never prints a token.
  */
 
+import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -23,7 +24,7 @@ export const EXIT = { ok: 0, failed: 1, usage: 2, auth: 3, notFound: 4, conflict
 /** Each command: its name, what it takes, and what it does. The help is built from this. */
 export const CLOUD_HELP: readonly (readonly [name: string, takes: string, does: string])[] = [
   ["login", "", "sign in to Praecise Cloud with a token"],
-  ["deploy", "[project]", "deploy a project; --wait follows it"],
+  ["deploy", "[project]", "deploy a project; --folder sends this folder, --wait follows it"],
   ["releases", "[project]", "the releases kept for a project"],
   ["rollback", "[release]", "serve an earlier release again"],
   ["status", "[project]", "how a project is doing, or all of yours"],
@@ -44,6 +45,8 @@ Options
                      {"project": "name"} in praecise.json in the folder)
   --dir <path>       the folder to read praecise.json from (default: here)
   --wait             with deploy: stay until it has succeeded or failed
+  --folder           with deploy: send this folder as the source first (for a
+                     project made from uploaded source), then deploy it
   -n, --lines <n>    with logs: how many lines, 1 to 2000 (default 200)
   --key <text>       with deploy and rollback: a name for this request, so
                      that running it again does not do the work twice
@@ -72,6 +75,8 @@ export interface CloudIo {
   /** One line from the person, not echoed. */
   ask(question: string): Promise<string>;
   sleep(ms: number): Promise<void>;
+  /** The folder as a gzip tar; a test stands in for `tar`. */
+  pack?(dir: string): Promise<Buffer>;
 }
 
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -100,6 +105,7 @@ interface Flags {
   positional: string[];
   json: boolean;
   wait: boolean;
+  folder: boolean;
   help: boolean;
   project?: string;
   dir?: string;
@@ -116,7 +122,7 @@ const TAKES_VALUE: Record<string, "project" | "dir" | "lines" | "key"> = {
 };
 
 export function parseCloudArgs(argv: string[]): Flags | { problem: string } {
-  const flags: Flags = { positional: [], json: false, wait: false, help: false };
+  const flags: Flags = { positional: [], json: false, wait: false, folder: false, help: false };
   for (let index = 0; index < argv.length; index++) {
     const item = argv[index]!;
     if (!item.startsWith("-") || item === "-") {
@@ -125,6 +131,8 @@ export function parseCloudArgs(argv: string[]): Flags | { problem: string } {
       flags.json = true;
     } else if (item === "--wait") {
       flags.wait = true;
+    } else if (item === "--folder") {
+      flags.folder = true;
     } else if (item === "--help" || item === "-h") {
       flags.help = true;
     } else {
@@ -207,7 +215,7 @@ async function request(
   ctx: Context,
   method: "GET" | "POST",
   path: string,
-  options: { body?: unknown; key?: string; timeoutMs?: number } = {},
+  options: { body?: unknown; raw?: { data: Uint8Array; type: string }; key?: string; timeoutMs?: number } = {},
 ): Promise<Answer> {
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -215,6 +223,7 @@ async function request(
     "user-agent": `praecise-cli/${VERSION}`,
   };
   if (options.body !== undefined) headers["content-type"] = "application/json";
+  if (options.raw) headers["content-type"] = options.raw.type;
   if (options.key) headers["idempotency-key"] = options.key;
 
   const once = async (): Promise<Answer> => {
@@ -222,6 +231,7 @@ async function request(
     try {
       const init: RequestInit = { method, headers, signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS) };
       if (options.body !== undefined) init.body = JSON.stringify(options.body);
+      if (options.raw) init.body = options.raw.data as unknown as BodyInit;
       response = await fetch(`${ctx.base}${path}`, init);
     } catch (error) {
       const late = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -481,7 +491,42 @@ function follower(io: CloudIo) {
   };
 }
 
-async function deploy(ctx: Context, project: string, wait: boolean, key: string): Promise<number> {
+/** The folder as a gzip tar, without what is made again on the build machine or must not leave this one. */
+export const PACK_EXCLUDES = ["node_modules", ".git", ".praecise", ".env", ".env.*", "*.log"] as const;
+
+export function packFolder(dir: string): Promise<Buffer> {
+  return new Promise((done, fail) => {
+    const args = ["-czf", "-", ...PACK_EXCLUDES.flatMap((x) => ["--exclude", x]), "-C", dir, "."];
+    const child = spawn("tar", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const out: Buffer[] = [];
+    let err = "";
+    child.stdout.on("data", (c: Buffer) => out.push(c));
+    child.stderr.on("data", (c: Buffer) => (err += c));
+    child.on("error", () => fail(new Error("tar is needed to send a folder and was not found")));
+    child.on("close", (code) => (code === 0 ? done(Buffer.concat(out)) : fail(new Error(`tar failed: ${err.trim().slice(0, 200)}`))));
+  });
+}
+
+/** Send the folder as the project's source. The same bytes twice are the same bundle, so a retry does nothing twice. */
+async function upload(ctx: Context, project: string, dir: string): Promise<number> {
+  let data: Buffer;
+  try {
+    data = await (ctx.io.pack ?? packFolder)(dir);
+  } catch (e) {
+    return refuse(ctx.io, ctx.json, EXIT.failed, (e as Error).message, "pack_failed");
+  }
+  if (data.length === 0) return refuse(ctx.io, ctx.json, EXIT.usage, "the folder is empty", "bad_request");
+  const sent = await request(ctx, "POST", `/api/projects/${project}/bundles`, { raw: { data, type: "application/gzip" }, timeoutMs: 300_000 });
+  if (exitFor(sent.status) !== EXIT.ok) return fail(ctx, sent);
+  if (!ctx.json) ctx.io.err(`Sent ${dir} (${Math.ceil(data.length / 1024)} KB).`);
+  return EXIT.ok;
+}
+
+async function deploy(ctx: Context, project: string, wait: boolean, key: string, folder?: string): Promise<number> {
+  if (folder !== undefined) {
+    const sent = await upload(ctx, project, folder);
+    if (sent !== EXIT.ok) return sent;
+  }
   const started = await request(ctx, "POST", `/api/projects/${project}/deploy`, { key });
   if (exitFor(started.status) !== EXIT.ok) return fail(ctx, started);
   const id = text(record(started.body.job).id);
@@ -623,7 +668,7 @@ export async function cloud(argv: string[], io: CloudIo = systemIo()): Promise<n
 
   switch (command) {
     case "deploy":
-      return deploy(ctx, project, flags.wait, flags.key ?? randomUUID());
+      return deploy(ctx, project, flags.wait, flags.key ?? randomUUID(), flags.folder ? resolve(flags.dir ?? ".") : undefined);
     case "rollback":
       return rollback(ctx, project, rest[0] ?? "previous", flags.key ?? randomUUID());
     case "releases":

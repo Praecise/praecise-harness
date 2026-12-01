@@ -3,7 +3,7 @@
  * every command, `--json`, and every exit code a script can branch on.
  */
 
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -38,6 +38,7 @@ function service() {
     deployRunning: false,
     rollbackBreaks: false,
     limited: false,
+    noBundle: false,
   };
 
   const releases = () => state.releases.map((id, index) => ({ id, released_at: 1_794_000_000 - index * 86_400, current: id === state.live }));
@@ -80,6 +81,9 @@ function service() {
         const lines = Number(url.searchParams.get("lines") ?? 200);
         return { status: 200, body: { project: "shop", lines: Array.from({ length: Math.min(lines, 3) }, (_, i) => `line ${i + 1}`), note: null } };
       }
+      case "POST /bundles":
+        if (state.noBundle) return no(409, "this project is not built from uploaded source", "not_a_bundle_project");
+        return { status: 201, body: { bundle: { sha256: "ab", bytes: 3, files: 1 } } };
       case "POST /deploy":
         if (state.deployRunning) return no(409, "a deploy is already running for this project", "deploy_running");
         return { status: 202, body: { job: job("running") } };
@@ -116,7 +120,7 @@ function service() {
         path: req.url ?? "",
         token: String(req.headers.authorization ?? "").replace(/^Bearer /, ""),
         key: typeof req.headers["idempotency-key"] === "string" ? req.headers["idempotency-key"] : undefined,
-        body: raw ? JSON.parse(raw) : undefined,
+        body: raw ? (String(req.headers["content-type"]).startsWith("application/gzip") ? `gzip:${chunks.reduce((n, c) => n + c.length, 0)}` : JSON.parse(raw)) : undefined,
       };
       state.seen.push(seen);
       const made = answer(seen);
@@ -171,6 +175,7 @@ async function run(argv: string[], options: { env?: Record<string, string | unde
     cwd: home,
     ask: async () => options.typed ?? "",
     sleep: async () => {},
+    pack: async () => Buffer.from("abc"),
   };
   const code = await cloud(argv, io);
   return { code, out: out.join("\n"), err: err.join("\n"), json: () => JSON.parse(out.join("\n")) as Record<string, unknown> };
@@ -321,6 +326,33 @@ describe("praecise deploy", () => {
     expect(done.code).toBe(EXIT.ok);
     expect(done.out.split("\n")).toEqual(["building", "live", "Deployed shop."]);
     expect(paths()).toEqual(["POST /api/projects/shop/deploy", `GET /api/projects/shop/deploys/${JOB}`, `GET /api/projects/shop/deploys/${JOB}`]);
+  });
+
+  it("with --folder, sends the folder as the source and then deploys it", async () => {
+    const done = await run(["deploy", "shop", "--folder"]);
+    expect(done.code).toBe(EXIT.ok);
+    expect(paths()).toEqual(["POST /api/projects/shop/bundles", "POST /api/projects/shop/deploy"]);
+    expect(fake.state.seen[0]!.body).toBe("gzip:3");
+  });
+
+  it("with --folder, stops before deploying when the project is not built from uploaded source", async () => {
+    fake.state.noBundle = true;
+    const done = await run(["deploy", "shop", "--folder"]);
+    expect(done.code).not.toBe(EXIT.ok);
+    expect(paths()).toEqual(["POST /api/projects/shop/bundles"]);
+  });
+
+  it("packs a folder without what is made again or must not leave the machine", async () => {
+    const { packFolder } = await import("../src/cli/cloud.js");
+    await writeFile(join(home, "a.txt"), "x");
+    await writeFile(join(home, ".env"), "SECRET=1");
+    await mkdir(join(home, "node_modules"), { recursive: true });
+    await writeFile(join(home, "node_modules", "m.js"), "1");
+    const { execFileSync } = await import("node:child_process");
+    const listing = execFileSync("tar", ["-tzf", "-"], { input: await packFolder(home) }).toString();
+    expect(listing).toContain("a.txt");
+    expect(listing).not.toContain(".env");
+    expect(listing).not.toContain("node_modules");
   });
 
   it("with --wait, exits 1 when the deploy fails and says why", async () => {

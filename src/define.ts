@@ -427,6 +427,13 @@ export interface WorkflowSpec extends Published {
    * on the app's bus (`App.publish`, `POST /api/events`). Exact types; no patterns.
    */
   on?: string | string[];
+  /**
+   * When this workflow runs by itself: a cron expression, or `{ cron, zone }`, or
+   * `{ every }` milliseconds. On Praecise Cloud the platform's clock fires it, so it
+   * runs while the app is asleep; anywhere else `followSchedules(app, signal)` runs it.
+   * Each tick starts one run, named by the tick, so a tick delivered twice is one run.
+   */
+  schedule?: string | import("./schedule.js").Schedule;
   steps: Step[];
   /**
    * What has to be true of the result before the run may call itself done.

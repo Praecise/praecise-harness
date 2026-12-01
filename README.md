@@ -2719,6 +2719,87 @@ the key yourself: `praecise deploy --wait --key build-4021`.
 An agent can do the same without the command line: the service speaks MCP at
 `https://console.praecise.cloud/mcp`, with the same token as the bearer.
 
+## Running on Praecise Cloud
+
+A harness app deploys to Praecise Cloud with no configuration: the console recognises
+the folder, builds it, starts it, and gives it what it needs. Nothing in the app
+changes, and everything below is absent, not switched off, anywhere else.
+
+```sh
+praecise deploy --folder --wait   # send this folder as the source, then deploy it
+```
+
+`--folder` is for a project made from uploaded source. It packs the folder as a gzip
+tar without `node_modules`, `.git`, `.praecise`, `.env` and `*.log` (your secrets are
+set in the console, not sent), and a repeat of the same bytes is the same bundle.
+A project imported from GitHub deploys from the repository, as before.
+
+**What the platform gives the app**, each one on the project's Integrations tab and
+removable there:
+
+| It sets | So the app |
+|---|---|
+| `PRAECISE_PLATFORM=cloud`, `PRAECISE_STATE_DIR` | keeps runs, threads, blobs, instances and cursors in a directory that outlives a release |
+| `DATABASE_URL` | gives every store that names no `url` or `credential` the project's database |
+| `PRAECISE_SILO`, `PRAECISE_SILO_TOKEN` | runs `code: true` in a Silo microVM with no network, credentials kept on the host |
+| `PRAECISE_PLATFORM_SECRET` | answers the console's signed calls, below |
+
+**Schedules.** Declare one on the workflow and it runs by itself:
+
+```ts
+// workflows/nightly.ts
+export default workflow({ schedule: "0 2 * * *", steps: [/* … */] });   // or { cron, zone } or { every }
+```
+
+On Praecise Cloud the platform's clock fires it, so it runs while the app is asleep;
+each tick starts one run named by the tick, so a tick delivered twice is one run.
+Anywhere else `serve()` runs it from the app's own clock, with the same names.
+
+**Work that outlives a deploy.** When the app starts on the platform, every run the
+last release left `running` is continued from its journal, forward only. A run
+waiting for a person or an event stays waiting. A run stopped inside a side effect is
+held, not repeated: it is listed for a person to resolve (`resumeInterrupted(app)`
+returns what it continued and what it held).
+
+**The project page.** The console reads the app through routes under `/platform/v1/`,
+each signed with the project's secret (a timestamp and an HMAC of the method, path and
+body, good for five minutes) and a 404 where no secret is set: `describe` (agents,
+workflows, tools, skills and stores, by name), `runs`, `runs/<id>` (with its journal),
+`runs/<id>/decision` (approve or refuse a waiting step), `spend` and `traces`.
+
+### Instances
+
+An instance is one agent, or one conversation, with an address, its own state and a
+sleep. It costs nothing asleep, wakes on a request or an alarm, and keeps its state in
+the store, so a restart or a new release wakes it where it was.
+
+```sh
+curl -X POST   $APP/api/instances/support/order-4021 -d '{"text":"where is it?"}'   # wakes it, answers on its own thread
+curl           $APP/api/instances/support/order-4021                                 # its state, without waking it
+curl -N        $APP/api/instances/support/order-4021/events                          # its state, then every change, in order
+curl -X POST   $APP/api/instances/support/order-4021/alarm -d '{"at":"2026-12-02T09:00:00Z"}'
+```
+
+Calls to one instance run one at a time, in the order they came. The same thing as a
+library is `new Instances({ store, handler })` with `call`, `peek`, `subscribe`,
+`alarm` and `fireDue`; `fileInstanceStore(dir)` keeps it on disk.
+
+### Tools in the visitor's page
+
+The page offers what it can do (read the selection, fill a field), the person allows
+some of it, and the agent may call only what is both offered and allowed. A call is
+carried to the page, run there and answered back; one the page never answers ends in
+an error the agent can read.
+
+```text
+POST /api/instances/<agent>/<id>/page/offer     {"tools":[{"name":"read_selection","description":"…"}]}
+POST /api/instances/<agent>/<id>/page/consent   {"allowed":["read_selection"]}
+GET  /api/instances/<agent>/<id>/page/next      the page's next call, held until there is one
+POST /api/instances/<agent>/<id>/page/answer    {"id":"pc-1","result":"…"}  or  {"id":"pc-1","error":"…"}
+```
+
+In a program, `PageTools` has `offer`, `consent`, `available`, `call`, `next` and `answer`.
+
 ## Underneath
 
 The runtime is part of the package and has no dependencies of its own — nothing

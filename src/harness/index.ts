@@ -1,3 +1,4 @@
+import { platformOf } from "../cloud/platform.js";
 import type { SelvesRuntime } from "./selves.js";
 import type { Tracer } from "./trace.js";
 /**
@@ -61,6 +62,10 @@ export interface ResolveHarnessOptions {
 }
 
 export function stateDirFor(root: string, config?: AppConfig): string {
+  // On Praecise Cloud the platform names a directory that outlives a release, so a deploy
+  // does not take the runs, threads and stores of the old one with it.
+  const platform = platformOf();
+  if (platform.stateDir) return platform.stateDir;
   return join(root, config?.stateDir ?? ".praecise");
 }
 

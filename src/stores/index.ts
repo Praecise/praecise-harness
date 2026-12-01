@@ -25,6 +25,7 @@
  * than to hand over rows and let an app find out later.
  */
 
+import { platformOf } from "../cloud/platform.js";
 import { join } from "node:path";
 
 import type { RecordInputOf, RecordOf, StoreKind, StoreSpec } from "../define.js";
@@ -98,6 +99,9 @@ export function urlFor(
     };
   }
   if (spec.url?.trim()) return { url: spec.url.trim() };
+  // A store with no address of its own lives in the project's database when Praecise Cloud gave it one.
+  const platform = platformOf(options.env);
+  if (platform.databaseUrl) return { url: platform.databaseUrl };
   return { url: join(options.stateDir, "stores", `${name.replace(/[^\w.-]/g, "_")}.db`) };
 }
 

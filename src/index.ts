@@ -775,3 +775,12 @@ export type { Conversations, Thread, ThreadSummary, Turn } from "./harness/threa
 export { CallLimitReached, MeterRefused, estimateOf } from "./harness/meter.js";
 export type { CallPurpose, Meter, MeteredCall, MeteredUsage } from "./harness/meter.js";
 export type { LatentChannel, LatentPayload, LatentRef, Probe, Refs } from "./transport.js";
+
+// Running on Praecise Cloud: instances, tools in the visitor's page, schedules, and the platform's own routes.
+export { Instances, memoryInstanceStore, fileInstanceStore } from "./cloud/instances.js";
+export type { InstanceOptions, InstanceStore, Frame as InstanceFrame, WakeContext, WakeResult } from "./cloud/instances.js";
+export { PageTools } from "./cloud/page-tools.js";
+export type { PageTool, PageCall } from "./cloud/page-tools.js";
+export { followSchedules } from "./cloud/schedules.js";
+export { resumeInterrupted } from "./cloud/resume.js";
+export { platformOf } from "./cloud/platform.js";

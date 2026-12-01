@@ -50,6 +50,11 @@ import {
 } from "./discovery.js";
 import { chat, dashboard, notFound, tracesPage, workflowPage } from "./ui.js";
 import { TraceLog } from "./traces.js";
+import { handlePlatform, PLATFORM_PREFIX } from "../cloud/routes.js";
+import { platformOf } from "../cloud/platform.js";
+import { InstanceHost } from "../cloud/instance-routes.js";
+import { resumeInterrupted } from "../cloud/resume.js";
+import { followSchedules } from "../cloud/schedules.js";
 import { parseTraceparent } from "../harness/trace.js";
 import { checkOf } from "../harness/selves.js";
 
@@ -704,6 +709,20 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
       return;
     }
 
+    // Praecise Cloud's own calls: each signed with the project's secret, so no bearer token
+    // is asked for. Without PRAECISE_PLATFORM_SECRET every one of them is a 404.
+    if (path.startsWith(PLATFORM_PREFIX)) {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += (chunk as Buffer).length;
+        if (size > 65536) return send(res, 413, "application/json", JSON.stringify({ error: "too large" }));
+        chunks.push(chunk as Buffer);
+      }
+      const reply = await handlePlatform(app, platform.secret, { method, path, headers: req.headers, body: Buffer.concat(chunks).toString("utf8") }, { traces: () => traces.all() });
+      return send(res, reply.status, "application/json", JSON.stringify(reply.body));
+    }
+
     if (path === "/traces") {
       if (method !== "GET") return send(res, 405, "text/plain", "GET only");
       if (!authorised(req, url)) return unauthorised(res);
@@ -881,6 +900,50 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
       send(res, status, "application/json", JSON.stringify(value));
 
     if (path === "/api/runs" && method === "GET") return json(200, await app.runs.list());
+
+    // An instance is one agent or conversation with an address, its own state, and a sleep
+    // when idle: /api/instances/<agent>/<id>, then nothing (POST a call, GET its state),
+    // /events (the state as it changes), /alarm, or /page/* (tools in the visitor's page).
+    if (path.startsWith("/api/instances/")) {
+      const parts = path.slice("/api/instances/".length).split("/").map(decodeURIComponent);
+      const verbs = new Set(["events", "alarm", "page"]);
+      const at = parts.findIndex((p, i) => i >= 2 && verbs.has(p));
+      const idParts = at === -1 ? parts : parts.slice(0, at);
+      const verb = at === -1 ? "" : parts.slice(at).join("/");
+      if (idParts.length < 2 || !(idParts[0]! in app.project.agents)) return json(404, { error: "no such agent instance" });
+      const id = idParts.join("/");
+      hosted ??= new InstanceHost(app);
+      try {
+        if (verb === "" && method === "GET") return json(200, (await hosted.instances.peek(id)) ?? { id, version: 0, state: { turns: 0 } });
+        if (verb === "" && method === "POST") {
+          const body = (await readJson(req)) as Record<string, unknown>;
+          return json(200, await hosted.instances.call(id, body));
+        }
+        if (verb === "events" && method === "GET") {
+          const channel = openChannel(req, res);
+          const stop = await hosted.instances.subscribe(id, (frame) => channel.send(frame));
+          try { await new Promise<void>((done) => channel.signal.addEventListener("abort", () => done(), { once: true })); } finally { stop(); channel.close(); }
+          return;
+        }
+        if (verb === "alarm" && method === "POST") {
+          const body = (await readJson(req)) as { at?: unknown };
+          const when = typeof body.at === "string" ? Date.parse(body.at) : Number(body.at);
+          if (!Number.isFinite(when)) return json(400, { error: "at must be a time" });
+          await hosted.instances.alarm(id, when);
+          return json(200, { id, at: when });
+        }
+        if (verb === "page/offer" && method === "POST") { hosted.page.offer(id, ((await readJson(req)) as { tools?: never[] }).tools ?? []); return json(200, { offered: true }); }
+        if (verb === "page/consent" && method === "POST") return json(200, { allowed: hosted.page.consent(id, ((await readJson(req)) as { allowed?: string[] }).allowed ?? []) });
+        if (verb === "page/next" && method === "GET") return json(200, await hosted.page.next(id));
+        if (verb === "page/answer" && method === "POST") {
+          const b = (await readJson(req)) as { id?: string; result?: unknown; error?: string };
+          return json(hosted.page.answer(id, String(b.id), b) ? 200 : 404, { answered: true });
+        }
+      } catch (err) {
+        return json(400, { error: safeMessage(err, `${method} ${path}`) });
+      }
+      return json(404, { error: `no such endpoint: ${path}` });
+    }
 
     if (path === "/api/threads" && method === "GET") {
       return json(200, await app.threads.list(url.searchParams.get("agent") ?? undefined));
@@ -1170,11 +1233,19 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
     return json(404, { error: `no such endpoint: ${path}` });
   }
 
+  const platform = platformOf();
+  let hosted: InstanceHost | undefined;
   await new Promise<void>((ready) => server.listen(requested, host, ready));
   const bound = server.address();
   if (bound && typeof bound === "object") port = bound.port;
 
   const watcher = options.watch === false ? undefined : startWatch();
+
+  // On Praecise Cloud, work a previous release left running is continued here, and the
+  // platform's clock fires the schedules. Anywhere else the app's own clock does.
+  const clocks = new AbortController();
+  if (platform.cloud) void resumeInterrupted(app).catch(() => undefined);
+  else void followSchedules(app, clocks.signal).catch(() => undefined);
 
   function startWatch(): FSWatcher | undefined {
     let timer: NodeJS.Timeout | undefined;
@@ -1224,6 +1295,7 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
     },
     app: () => app,
     async close() {
+      clocks.abort();
       watcher?.close();
       for (const listener of listeners) listener.end();
       listeners.clear();
