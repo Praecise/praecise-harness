@@ -51,6 +51,8 @@ export {
   STEP_KINDS,
 } from "./define.js";
 
+export { PRAECISE_SERVICES, praecise, praeciseServices } from "./praecise-services.js";
+export type { PraeciseService } from "./praecise-services.js";
 export { StepUpRequired, allOf } from "./authority.js";
 export { environment, fileVault, keychainVault, memoryVault, secretCipher } from "./environment/index.js";
 export type {
