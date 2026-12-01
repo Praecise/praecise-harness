@@ -9,6 +9,10 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+- `praecise()` and `praeciseServices()`: Keys, Scan, Shield, RPC and Inbox as ready-made services, configured by the variables a Praecise Cloud project already has or by one key elsewhere.
+
+## Unreleased
+
 ### Added
 
 - `elements(screen)`: a screen read as the things on it and worked by reference, beside
