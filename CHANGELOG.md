@@ -9,13 +9,10 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
-- Praecise Cloud: `PRAECISE_STATE_DIR` and `DATABASE_URL` are read when `PRAECISE_PLATFORM=cloud`; the console's signed routes under `/platform/v1/`; `schedule` on a workflow; runs a release left `running` are continued on start; `praecise deploy --folder`.
-- Instances (`Instances`, `/api/instances/<agent>/<id>`) that sleep and wake, with state that syncs over server-sent events and alarms; tools that run in the visitor's page with the person's consent (`PageTools`).
-
-## Unreleased
-
 ### Added
 
+- Praecise Cloud: `PRAECISE_STATE_DIR` and `DATABASE_URL` are read when `PRAECISE_PLATFORM=cloud`; the console's signed routes under `/platform/v1/`; `schedule` on a workflow; runs a release left `running` are continued on start; `praecise deploy --folder`.
+- Instances (`Instances`, `/api/instances/<agent>/<id>`) that sleep and wake, with state that syncs over server-sent events and alarms; tools that run in the visitor's page with the person's consent (`PageTools`).
 - `elements(screen)`: a screen read as the things on it and worked by reference, beside
   `computer(screen)`. `read` lists each element with its kind, name and a reference,
   `find` looks for words, and `click`, `hover`, `fill` and `scroll_to` take a reference.
