@@ -30,7 +30,7 @@ export class PageTools {
   offer(id: string, tools: PageTool[]): void {
     const r = this.room(id);
     r.offered = new Map(tools.filter((t) => /^[a-z][a-z0-9_]{0,63}$/i.test(t.name)).map((t) => [t.name, t]));
-    for (const name of [...r.allowed]) if (!r.offered.has(name)) r.allowed.delete(name);
+    for (const name of r.allowed) if (!r.offered.has(name)) r.allowed.delete(name);
   }
 
   /** The person's answer: exactly these tools are allowed, whatever was allowed before. A name never offered is ignored. */

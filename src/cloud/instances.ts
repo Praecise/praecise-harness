@@ -47,7 +47,7 @@ export interface InstanceOptions<S> {
 
 interface Awake<S> { state: S; version: number; chain: Promise<unknown>; timer?: unknown; listeners: Set<(f: Frame<S>) => void> }
 
-const GOOD_ID = /^[A-Za-z0-9._:\/-]{1,200}$/;
+const GOOD_ID = /^[A-Za-z0-9._:/-]{1,200}$/;
 
 export class Instances<S = Record<string, unknown>> {
   private readonly awake = new Map<string, Awake<S>>();

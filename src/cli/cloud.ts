@@ -495,15 +495,15 @@ function follower(io: CloudIo) {
 export const PACK_EXCLUDES = ["node_modules", ".git", ".praecise", ".env", ".env.*", "*.log"] as const;
 
 export function packFolder(dir: string): Promise<Buffer> {
-  return new Promise((done, fail) => {
+  return new Promise((done, reject) => {
     const args = ["-czf", "-", ...PACK_EXCLUDES.flatMap((x) => ["--exclude", x]), "-C", dir, "."];
     const child = spawn("tar", args, { stdio: ["ignore", "pipe", "pipe"] });
     const out: Buffer[] = [];
     let err = "";
     child.stdout.on("data", (c: Buffer) => out.push(c));
     child.stderr.on("data", (c: Buffer) => (err += c));
-    child.on("error", () => fail(new Error("tar is needed to send a folder and was not found")));
-    child.on("close", (code) => (code === 0 ? done(Buffer.concat(out)) : fail(new Error(`tar failed: ${err.trim().slice(0, 200)}`))));
+    child.on("error", () => reject(new Error("tar is needed to send a folder and was not found")));
+    child.on("close", (code) => (code === 0 ? done(Buffer.concat(out)) : reject(new Error(`tar failed: ${err.trim().slice(0, 200)}`))));
   });
 }
 

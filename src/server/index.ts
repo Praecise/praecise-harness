@@ -910,7 +910,8 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
       const at = parts.findIndex((p, i) => i >= 2 && verbs.has(p));
       const idParts = at === -1 ? parts : parts.slice(0, at);
       const verb = at === -1 ? "" : parts.slice(at).join("/");
-      if (idParts.length < 2 || !(idParts[0]! in app.project.agents)) return json(404, { error: "no such agent instance" });
+      const agent = idParts[0];
+      if (idParts.length < 2 || agent === undefined || !(agent in app.project.agents)) return json(404, { error: "no such agent instance" });
       const id = idParts.join("/");
       hosted ??= new InstanceHost(app);
       try {
