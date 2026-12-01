@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SiloExecutor, bindingsFor, codeTool, render, tsType, typesFor } from "../src/harness/codemode.js";
 import type { ResolvedService } from "../src/compile/services.js";
 
@@ -94,4 +94,25 @@ describe("code mode", () => {
     const long = render({ exit: 0, stdout: "x".repeat(30_000), stderr: "" });
     expect(long.endsWith("--- TRUNCATED ---")).toBe(true);
   });
+
+  it("presents its Silo credential as X-Furcate-Credential: agent <jws>, not a bearer token", async () => {
+    const seen: Array<Record<string, string>> = [];
+    vi.stubEnv("PRAECISE_SILO_TOKEN", "hdr.pay.sig");
+    vi.stubGlobal("fetch", async (_u: unknown, init: { headers: Record<string, string> }) => {
+      seen.push(init.headers);
+      return new Response(JSON.stringify({ id: "s1", exit: 0, stdout: "ok", stderr: "" }), { status: 200 });
+    });
+    const ex = new SiloExecutor([{ name: "crm", url: "https://crm.example/mcp" }], { silo: "https://silo.example" });
+    await ex.call("run", { code: "return 1" });
+    expect(seen.length).toBeGreaterThan(0);
+    for (const h of seen) {
+      expect(h["x-furcate-credential"]).toBe("agent hdr.pay.sig");
+      expect(h.authorization).toBeUndefined();
+    }
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });

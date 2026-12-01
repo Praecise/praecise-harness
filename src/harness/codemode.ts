@@ -246,7 +246,7 @@ function transport(silo: string, token?: string): Call {
   return async (path, body) => {
     const res = await fetch(new URL(path, silo), {
       method: "POST",
-      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { "content-type": "application/json", ...(token ? { "x-furcate-credential": `agent ${token}` } : {}) },
       body: JSON.stringify(body),
     });
     return { status: res.status, json: (await res.json().catch(() => ({}))) as Record<string, unknown> };
