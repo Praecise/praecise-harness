@@ -2835,10 +2835,6 @@ Changes to either surface are recorded in [CHANGELOG.md](CHANGELOG.md).
 it deliberately does not, each as `built` or `declined` with the reason, the
 seam a new capability goes in through, and what the tests do not cover.
 
-## License
-
-Apache-2.0
-
 ## Praecise services for an agent
 
 `praecise("keys")` (in `tools/keys.ts`) gives an agent Praecise Keys as an OpenAPI tool; `scan`, `shield`, `rpc` and
@@ -2847,3 +2843,10 @@ the variable to set for each one it has not. On Praecise Cloud, add the product 
 or `POST /api/deployments/{name}/products`) and the key and address variables are set for you: nothing else to
 configure. Elsewhere set the one key variable: `KEYS_API_KEY`, `SCAN_KEY`, `SHIELD_SECRET`, `PRAECISE_RPC_KEY`,
 `PRAECISE_INBOX_KEY`. Models need no tool: `PRAECISE_API_KEY` runs the app on Praecise Cloud's models.
+
+Developer platform: https://platform.praecise.com. Contact: contact@praecise.com.
+
+## License
+
+Apache-2.0
+

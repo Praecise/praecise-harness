@@ -10,6 +10,7 @@ settled; that is what the entries before 1.0.0 are.
 ## 1.3.0 - 2026-12-01
 
 - `praecise()` and `praeciseServices()`: Keys, Scan, Shield, RPC and Inbox as ready-made services, configured by the variables a Praecise Cloud project already has or by one key elsewhere.
+
 ### Added
 
 - Praecise Cloud: `PRAECISE_STATE_DIR` and `DATABASE_URL` are read when `PRAECISE_PLATFORM=cloud`; the console's signed routes under `/platform/v1/`; `schedule` on a workflow; runs a release left `running` are continued on start; `praecise deploy --folder`.
@@ -32,6 +33,12 @@ settled; that is what the entries before 1.0.0 are.
   `waive`; nothing set it.
 - An environment action's `class` may be a function of its arguments, for an action
   whose kind depends on what it is asked to do.
+
+### Changed
+
+- Code mode presents the Silo credential as the header `X-Furcate-Credential: agent <jws>`.
+- Continuous integration: every action is pinned to a commit SHA, workflows hold least-privilege permissions, installs are locked, and a `ci-guard` workflow checks those rules.
+- Lint clean under oxlint: a useless escape, a useless spread, a confusing non-null assertion and a shadowed name were corrected.
 
 ## 1.2.1 - 2026-11-22
 
