@@ -7,12 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from 1.0.0 onwards. Before 1.0.0, the shape of the public API was still being
 settled; that is what the entries before 1.0.0 are.
 
-## Unreleased
+## 1.3.0 - 2026-12-01
 
 - `praecise()` and `praeciseServices()`: Keys, Scan, Shield, RPC and Inbox as ready-made services, configured by the variables a Praecise Cloud project already has or by one key elsewhere.
-
-## Unreleased
-
 ### Added
 
 - Praecise Cloud: `PRAECISE_STATE_DIR` and `DATABASE_URL` are read when `PRAECISE_PLATFORM=cloud`; the console's signed routes under `/platform/v1/`; `schedule` on a workflow; runs a release left `running` are continued on start; `praecise deploy --folder`.
