@@ -21,6 +21,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -49,12 +52,12 @@ jobs:
       # assertion below fires, and every PR fails pointing at the wrong thing.
       PRAECISE_TEST_POSTGRES: postgres://praecise:praecise@localhost:5432/praecise_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       # Run the suite ONCE and assert on that run's own output. The store tests must
       # actually have run: a green suite that skipped them is the exact failure this job
@@ -71,10 +74,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "22", cache: npm }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       # dist/ is what ships. If it cannot be produced from a clean tree, nothing else here
       # is meaningful.
@@ -89,10 +92,10 @@ jobs:
     # use it. Everything before this job tests the repository; only this tests the package.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "22", cache: npm }
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run build
       - name: pack
         run: echo "TARBALL=$(npm pack --silent | tail -1)" >> "$GITHUB_ENV"
