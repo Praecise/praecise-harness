@@ -9,6 +9,8 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-05
+
 ### Added
 
 - `speaks: "decide"`: an endpoint that answers typed questions (`choice`, `score`, `noul`) with calibrated probabilities and no generated text, in the System One shape (`POST {url}/v1/systemone`). It uses the credential, headers, `body`, clock and retries every endpoint gets, and is never a rung.
