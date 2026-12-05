@@ -50,6 +50,7 @@ every shape a provider speaks is spoken correctly, not that a provider is named.
 | 1.16 | Batch APIs: many questions handed over together, tools run between batches | built | `wire/batch.ts`, `App.askMany`. No driver for `interactions`, whose batch API does not take it. |
 | 1.17 | Server-side tools (provider web search, code execution), provider-hosted MCP connectors | declined | The app's tools go through `guard.ts` and the authority; a tool that runs on the provider's side does not. Reachable through `body` on an endpoint for an app that wants one. |
 | 1.18 | Server-held conversations (`previous_response_id`, `thread`, `previous_interaction_id`) | declined | The framework keeps the transcript it replays (`store: false` is sent on purpose); a second copy on the provider is retention nobody asked for. |
+| 1.20 | Decision endpoints: `speaks: "decide"` (System One shape: choice, score, yes-or-no, with probabilities), reached with the endpoint's credential, headers, clock and retries; never a rung | built | `wire/decide.ts`, `harness/decide.ts`, `deciderFor`. Box questions and images are not spoken. Measured against a mocked endpoint only. |
 | 1.19 | Provider-side context editing and compaction | declined | Done in the runtime (tool-result clearing and compaction, in the agent loop) so it works the same on every wire. |
 
 ## 2. Modalities and data types
@@ -112,6 +113,8 @@ every shape a provider speaks is spoken correctly, not that a provider is named.
 | 4.8 | Cancelling a run that is under way: the call in flight is aborted and the run ends as `cancelled` | built | `App.cancelWorkflow`, `POST /api/runs/<id>/cancel`, MCP `tasks/cancel`, A2A `CancelTask` |
 | 4.9 | A workflow step that waits for an outside event, continued once, with a timeout | built | `WaitStep`, `App.signal`. The timeout fires while a process holds the app; exactly-once holds within one process. |
 | 4.10 | Scheduled runs: a clock is a source, by interval or cron expression, with a stated catch-up rule | built | `schedule.ts` `clock` |
+| 4.12 | A `decide` step and `branchOn`: a typed choice recorded in the run, so a resume does not ask again | built | `DecideStep`, `branchOn`, `App.decide`, `FunctionRunOptions.decide` |
+| 4.13 | Escalation by decision: an agent with `escalate: "decision"` has a decision endpoint judge each answer; default ladder unchanged. A router helper picks a rung or an endpoint from a decision before the call | built | `AgentSpec.escalate`, `needsStronger`, `pickRung`, `pickEndpoint`, `AskOptions.endpoint`. Not yet measured against a live decision model. |
 | 4.11 | One agent replaced, added or removed in a running app; requests under way finish on the plan they started with | built | `App.replace`, `App.add`, `App.remove` |
 
 ## 5. Events

@@ -22,6 +22,7 @@
 import {
   isAsk,
   isEach,
+  isDecide,
   isRepeat,
   isWait,
   isWhen,
@@ -150,6 +151,12 @@ export function defectsIn(spec: WorkflowSpec, known: Known = {}): string[] {
           found.push(
             `${where}: step "${step.id}" has a \`timeout\` of ${JSON.stringify(step.timeout)} — give it a positive number of seconds, or leave it out to wait for as long as it takes`,
           );
+        }
+      }
+      if (isDecide(step)) {
+        const offered = Array.isArray(step.options) ? step.options : Object.keys(step.options ?? {});
+        if (offered.length < 2) {
+          found.push(`${where}: step "${step.id}" decides between fewer than two \`options\` — there is nothing to decide`);
         }
       }
       if (isRepeat(step) && !(step.max > 0)) {

@@ -20,6 +20,7 @@ import type { AgentPlan } from "../compile/plan.js";
 import {
   isApprove,
   isAsk,
+  isDecide,
   isEach,
   isPlan,
   isRepeat,
@@ -183,6 +184,11 @@ export interface WorkflowDeps {
       signal?: AbortSignal;
     },
   ): Promise<unknown>;
+  /**
+   * Decide between options, for a `decide` step. Absent ⇒ such a step fails and says why.
+   * The decision is recorded as the step's output, so a resume does not ask again.
+   */
+  decide?: import("../harness/decide.js").Decide;
   /** Whether a tool's output may be relied on. Absent ⇒ everything is trusted. */
   trustOf?(ref: string): Trust;
   /** The action a tool call would take with these arguments, for the journal. */
@@ -828,6 +834,17 @@ async function runStep(
         ...(until !== undefined ? { until } : {}),
         ...(step.onTimeout ? { onTimeout: step.onTimeout } : {}),
       },
+    );
+  } else if (isDecide(step)) {
+    if (!deps.decide) {
+      throw new Error(
+        `step "${id}" decides, and this app has no endpoint that \`speaks: "decide"\`; declare one under \`models\``,
+      );
+    }
+    const what = String(interpolate(step.decide, scope, `step "${id}"`) ?? "");
+    const state = interpolate(step.state, scope, `step "${id}"`);
+    output = await ctx.gate.run(() =>
+      deps.decide!({ state, options: step.options, instructions: what, signal: ctx.stop.signal }),
     );
   } else if (isEach(step)) {
     output = await runEach(step, id, ctx, extra, scope);

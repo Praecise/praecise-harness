@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 from 1.0.0 onwards. Before 1.0.0, the shape of the public API was still being
 settled; that is what the entries before 1.0.0 are.
 
+## Unreleased
+
+### Added
+
+- `speaks: "decide"`: an endpoint that answers typed questions (`choice`, `score`, `noul`) with calibrated probabilities and no generated text, in the System One shape (`POST {url}/v1/systemone`). It uses the credential, headers, `body`, clock and retries every endpoint gets, and is never a rung.
+- `decide`, `decides`, `deciderFor`, `App.decide` and `FunctionRunOptions.decide`: a typed choice that returns the option taken and every probability.
+- The `decide` workflow step and `branchOn`: the decision is recorded in the run, so a resume does not ask again. `STEP_KINDS` has nine names.
+- `AgentSpec.escalate: "decision"` (or `{ by: "decision", above }`): a decision endpoint judges whether an answer needs the next rung. Left out, the ladder is unchanged.
+- `pickRung` and `pickEndpoint`, and `AskOptions.endpoint`: choose a rung or an endpoint from a typed decision before the call.
+
+### Changed
+
+- The retry rules for a busy endpoint (`transient`, `backoff` and their constants) moved from `builtin.ts` to `harness/retry.ts`, so a decision is asked again by the same rules a rung is. No behaviour change.
+
 ## 1.3.0 - 2026-12-01
 
 - `praecise()` and `praeciseServices()`: Keys, Scan, Shield, RPC and Inbox as ready-made services, configured by the variables a Praecise Cloud project already has or by one key elsewhere.

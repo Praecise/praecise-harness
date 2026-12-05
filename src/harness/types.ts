@@ -275,6 +275,14 @@ export interface AskOptions {
    */
   floor?: Quality;
   /**
+   * The one endpoint, by its name under `models`, this request may use.
+   *
+   * Like the floor and the ceiling it only REMOVES rungs the agent already declared, so
+   * it cannot reach a model its author did not put on the ladder. A name that serves no
+   * rung of this agent is ignored, and the answer's notes say so. See `pickEndpoint`.
+   */
+  endpoint?: string;
+  /**
    * The trace this request is already part of, when the caller arrived inside one.
    *
    * praecise propagated trace context OUTBOUND — into MCP tool calls — from the day it

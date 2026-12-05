@@ -839,7 +839,7 @@ export default workflow({
 });
 ```
 
-Eight kinds of step:
+Nine kinds of step:
 
 | | |
 |---|---|
@@ -847,6 +847,7 @@ Eight kinds of step:
 | `use` | call a service, e.g. `use: "ledger.create_invoice"` |
 | `approve` | stop and wait for a human |
 | `wait` | stop and wait for an event from outside |
+| `decide` | choose between options with a decision model, and record the choice ([Decisions](#decisions)) |
 | `each` | run steps once per item, optionally in parallel |
 | `when` | branch on a value |
 | `repeat` | run steps until a check holds, with a required `max` |
@@ -1843,6 +1844,82 @@ hears the same changes in this process.
 **Described.** `GET /asyncapi.json` is the events the app receives and sends, as
 an AsyncAPI 3.1.0 document: the types its workflows start on and wait for, and
 the notifications above. `asyncApi(app)` builds it.
+
+## Decisions
+
+Some questions do not need an answer written out. They need a choice between
+options and an honest number for how sure the model is: which queue a ticket
+belongs in, whether an answer is good enough, which model a request needs. A
+decision model answers those in one forward pass, with a probability for every
+option and no generated text. An endpoint that serves one is written like any
+other, with `speaks: "decide"`:
+
+```ts
+export default defineConfig({
+  models: {
+    house: { url: "https://models.example", credential: "HOUSE_KEY", speaks: "responses", fast: "small", best: "large" },
+    judge: { url: "https://decisions.example", credential: "JUDGE_KEY", speaks: "decide", fast: "decider-1" },
+  },
+});
+```
+
+The request is the System One shape: `POST {url}/v1/systemone` with a `state` and
+named questions of type `choice`, `score` or `noul`. It is what TypeSafe's API
+takes, what the open decision models serve, and what the Praecise engine's
+decide route is meant to serve. Box questions and images are not spoken. The
+credential, `headers`, `body`, the clock and the retries of a busy endpoint are
+the ones every other endpoint gets. A `decide` endpoint holds no conversation, so
+it is never a rung on a ladder.
+
+The engine serves the decision model; the harness uses what it says. Four ways:
+
+```ts
+// In a function (its second argument), or on the app: the option taken and every probability.
+const taken = await app.decide({
+  state: ticket,
+  instructions: "Which queue does this belong in?",
+  options: { billing: "money, invoices", technical: "something is broken", other: "anything else" },
+});
+taken.choice;        // "billing"
+taken.probabilities; // { billing: 0.81, technical: 0.12, other: 0.07 }
+```
+
+**In a workflow**, a `decide` step records the decision as its output, so a run
+resumed after it reads the choice back and does not ask again. `branchOn` writes
+the decision and the `when` over it together, with the options taken from the
+cases:
+
+```ts
+steps: [
+  ...branchOn({
+    id: "kind",
+    decide: "What does the customer want?",
+    state: "{{message}}",
+    is: {
+      refund: [{ id: "pay", ask: "Refund them: {{message}}" }],
+      exchange: [{ id: "ship", ask: "Send a replacement: {{message}}" }],
+    },
+  }),
+],
+```
+
+**On the ladder**, `escalate: "decision"` on an agent has the decision endpoint
+judge each answer, instead of asking the same model again and comparing. It is
+one yes-or-no question over the request and the answer; at or above `above` (0.5
+unless `escalate: { by: "decision", above: 0.7 }` says otherwise) the answer goes up,
+with more depth on the same model first, as everywhere on the ladder. Left out,
+the ladder is exactly as it was; with the setting and no endpoint that decides, it
+is as it was, and the answer's notes say so. An endpoint that fails to answer
+leaves the answer standing.
+
+**Before the call**, `pickRung` and `pickEndpoint` decide where a request should
+go and return the options to ask with. They only narrow what the agent already
+declared, as `floor`, `ceiling` and `endpoint` always do:
+
+```ts
+const { ask } = await pickRung(app.decide, { state: input });
+await app.ask("support", input, ask); // { floor: "best", ceiling: "best" }
+```
 
 ## Work that outlives a connection
 

@@ -14,6 +14,7 @@ import { cloudEvent, type CloudEvent } from "./events.js";
 import { Notifier, type Notify } from "./notify.js";
 import { diskBlobs, type BlobStore } from "./blobs.js";
 import { embedderFor, type Embedder } from "./harness/embed.js";
+import { decides, deciderFor, type Decide, type Decider } from "./harness/decide.js";
 import { rerankerFor } from "./harness/rerank.js";
 import { openTicket, selvesFrom, type SelfProvider, type SelfVerdict, type SelvesRuntime } from "./harness/selves.js";
 import { readFile } from "node:fs/promises";
@@ -180,6 +181,15 @@ export interface AppOptions {
    * none does nothing is embedded and recall is by words, as it always was.
    */
   embedder?: Embedder;
+  /**
+   * Answers typed decisions, for agents that escalate by decision, workflows with a
+   * `decide` step and functions that call `decide`.
+   *
+   * Left out, the first model endpoint that `speaks: "decide"` is used, and where none
+   * does there is nothing to decide with: a decision is refused, and an agent that asked
+   * to escalate by decision is escalated as it always was.
+   */
+  decider?: Decider;
   /**
    * Scores what a store recalled by its words a second time, reading the question and
    * each candidate together.
@@ -382,6 +392,7 @@ export class App {
   /** Where agents that name no store remember. */
   private readonly env: Record<string, string | undefined>;
   private readonly fetchImpl: typeof fetch;
+  private readonly decider?: Decider;
   private readonly clients = new Map<string, Promise<ToolSource>>();
   private stepPlans = new Map<string, Promise<AgentPlan>>();
   private described?: Promise<Manifest>;
@@ -426,6 +437,7 @@ export class App {
     blobs: BlobStore;
     threads: Threads;
     keeping: Keeping;
+    decider?: Decider;
     identity?: { name?: string; version?: string };
     emit?: (span: GenAiSpan) => void;
     tracer?: Tracer;
@@ -464,6 +476,7 @@ export class App {
     this.fetchImpl = init.fetchImpl;
     this.stateDir = stateDirFor(init.root, init.project.config);
     this.keeping = init.keeping;
+    this.decider = init.decider;
     // Not the paying fetch: a receiver that answers 402 is not owed money.
     this.notifier = init.notify
       ? new Notifier(init.notify.target, { source: `/apps/${this.name}`, fetch: init.notify.fetch })
@@ -504,9 +517,17 @@ export class App {
       if (!spec) continue;
       // Told where the call sits as any function called from a tool loop is, and who for.
       tool.run = (args, during) =>
-        spec.run(args, { publish: this.publisher(), ...(during ? runOptionsFor(during) : {}) });
+        spec.run(args, { publish: this.publisher(), decide: this.decide, ...(during ? runOptionsFor(during) : {}) });
     }
     return plan;
+  }
+
+  /**
+   * Decide between options with the app's endpoint that `speaks: "decide"`: the option
+   * taken and the probability of each. Refused where the app declared none.
+   */
+  get decide(): Decide {
+    return decides(this.decider);
   }
 
   /** `publish` for something that arrived from outside the app, as a plugin's `deliveries` are handed it. */
@@ -599,6 +620,12 @@ export class App {
     );
 
     const embedder = options.embedder ?? embedderFor(project.config.models, env, fetchImpl);
+    const decider =
+      options.decider ??
+      deciderFor(project.config.models, env, fetchImpl, {
+        retries: project.config.limits?.retries,
+        retryDelay: project.config.limits?.retryDelay,
+      });
     // The same places the runtime keeps an agent's memory in, read from here.
     const keeping = new Keeping({ stateDir: stateDirFor(root, project.config), cipher: options.memory, stores, embedder });
 
@@ -617,6 +644,7 @@ export class App {
       trustOf: (service) => project.tools[service]?.trust ?? "untrusted",
       planFor: (agent) => plans[agent],
       embedder,
+      decider,
       blobs,
       threads,
       memory: options.memory,
@@ -637,6 +665,7 @@ export class App {
       blobs,
       threads,
       keeping,
+      decider,
       identity: { name: options.name, version: options.version },
       emit: options.emit,
       tracer: options.tracer,
@@ -1526,6 +1555,7 @@ export class App {
         ...(at.caller !== undefined ? { caller: at.caller } : {}),
         ...(at.context !== undefined ? { context: at.context } : {}),
         publish: this.publisher(idempotencyKey),
+        decide: this.decide,
       });
     }
 
@@ -1628,6 +1658,7 @@ export class App {
       ...(who.context !== undefined ? { context: who.context } : {}),
       limits: this.config.limits,
       callTool: (ref, args, opts) => this.callTool(ref, args, opts),
+      ...(this.decider ? { decide: this.decide } : {}),
       trustOf: (ref) => this.trustOf(ref),
       actionOf: (ref, args) => {
         const local = this.project.functions[ref];

@@ -126,6 +126,16 @@ export interface AgentSpec<Declared extends Returns = Returns> extends Published
   /** Defaults to the project's quality, else "balanced". */
   quality?: Quality;
   /**
+   * What decides that an answer needs the next rung. Left out, the ladder decides as it
+   * always has: by asking again and comparing, and by the faults it can see for free.
+   *
+   * `"decision"` has an endpoint that `speaks: "decide"` judge each answer instead, in one
+   * forward pass, and a stronger rung answers when it says so. `{ by: "decision", above }`
+   * moves the line: the probability, 0 to 1, at which an answer is sent up. Default 0.5.
+   * With no such endpoint declared, the default behaviour stands and the answer says so.
+   */
+  escalate?: "decision" | { by: "decision"; above?: number };
+  /**
    * How many times this agent may go to its tools before it must answer. Default 16.
    *
    * A ceiling on one request, not a target. Long work stays inside the room it has
@@ -343,6 +353,22 @@ export interface EachStep extends StepBase {
   concurrency?: number;
 }
 
+/**
+ * Decide between options with an endpoint that `speaks: "decide"`.
+ *
+ * `decide` is what is being decided, `state` what it is decided about. The output is the
+ * decision `{ choice, probabilities, confidence, model }`, recorded in the run like any
+ * step's, so a resumed run reads it back and does not ask again. Branch on it with a
+ * `when` step over `{{id.choice}}`, or write both at once with `branchOn`.
+ */
+export interface DecideStep extends StepBase {
+  decide: Ref;
+  /** What it is decided about. Interpolated; an object is sent as it is. */
+  state: Ref | Record<string, unknown>;
+  /** The options, or each with what it means. */
+  options: string[] | Record<string, string>;
+}
+
 /** Branch on a value. */
 export interface WhenStep extends StepBase {
   when: Ref;
@@ -408,6 +434,7 @@ export type Step =
   | UseStep
   | ApproveStep
   | WaitStep
+  | DecideStep
   | EachStep
   | WhenStep
   | RepeatStep
@@ -948,6 +975,11 @@ export interface FunctionRunOptions {
    * runs twice.
    */
   publish?: Publish;
+  /**
+   * Decide between options with the app's endpoint that `speaks: "decide"`: the option
+   * taken and the probability of each. Absent where the app declared none.
+   */
+  decide?: import("./harness/decide.js").Decide;
   /**
    * The conversation up to and including the turn that made this call, when a model's
    * tool loop calls this. Every call made in one turn is handed the same last message.
@@ -2004,7 +2036,7 @@ const carries = (s: Step, key: string): boolean =>
   Object.hasOwn(s, key) && (s as unknown as Record<string, unknown>)[key] !== undefined;
 
 /**
- * The eight discriminants, in the order the runner dispatches them.
+ * The nine discriminants, in the order the runner dispatches them.
  *
  * Exported because more than one component decides what a step is, and the
  * ORDER used to differ between them — `runStep` took the first match, the
@@ -2012,7 +2044,7 @@ const carries = (s: Step, key: string): boolean =>
  * validated as a loop and executed as an ask. There is one list now, and a step
  * that appears in it twice is refused before it runs (see `defectsIn`).
  */
-export const STEP_KINDS = ["ask", "use", "approve", "wait", "each", "when", "repeat", "plan"] as const;
+export const STEP_KINDS = ["ask", "use", "approve", "wait", "decide", "each", "when", "repeat", "plan"] as const;
 
 export type StepKind = (typeof STEP_KINDS)[number];
 
@@ -2025,6 +2057,7 @@ export const isAsk = (s: Step): s is AskStep => carries(s, "ask");
 export const isUse = (s: Step): s is UseStep => carries(s, "use");
 export const isApprove = (s: Step): s is ApproveStep => carries(s, "approve");
 export const isWait = (s: Step): s is WaitStep => carries(s, "wait");
+export const isDecide = (s: Step): s is DecideStep => carries(s, "decide");
 export const isEach = (s: Step): s is EachStep => carries(s, "each");
 export const isWhen = (s: Step): s is WhenStep => carries(s, "when");
 export const isRepeat = (s: Step): s is RepeatStep => carries(s, "repeat");

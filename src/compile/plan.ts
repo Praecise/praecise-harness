@@ -130,6 +130,8 @@ export interface AgentPlan {
   turns?: number;
   /** Whether it may ask the strongest model on its ladder for advice. */
   advisor?: boolean;
+  /** What decides that an answer needs the next rung, where its author said. See `AgentSpec.escalate`. */
+  escalate?: { by: "decision"; above?: number };
   /** Whether it may start the agents it delegates to in the background. */
   background?: boolean;
   memory: boolean;
@@ -546,6 +548,9 @@ export async function planAgent(
     ...(delegates.length ? { delegates } : {}),
     turns: Math.max(1, Math.trunc(spec.turns ?? DEFAULT_TURNS)),
     ...(spec.advisor ? { advisor: true } : {}),
+    ...(spec.escalate
+      ? { escalate: typeof spec.escalate === "string" ? { by: spec.escalate } : spec.escalate }
+      : {}),
     ...(spec.background && delegates.length ? { background: true } : {}),
     problems,
     knowledge: { ...instructions.parts, docs, sources },
