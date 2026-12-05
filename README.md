@@ -3,12 +3,15 @@
 The framework for AI agents. A folder is an app.
 
 > Praecise names two things that work at different levels. **This is
-> praecise-harness**: it runs agents — models, escalation, grounding, memory,
-> resumable workflows. [praecise-engine](https://github.com/Praecise/praecise-engine)
-> is the acceleration layer underneath a model: speculative decoding, batching,
-> backend tuning. One makes an agent work; the other makes a model faster, and
-> neither needs the other to be useful. The `@praecise` npm scope is shared on
-> purpose — it is the family, not either product.
+> praecise-harness**: it runs agents: models, an escalation ladder, grounding,
+> memory and resumable workflows, and it can use typed decisions.
+> [praecise-engine](https://github.com/Praecise/praecise-engine) serves models:
+> many backends under one memory budget, long-context and very large
+> mixture-of-experts models on small hardware, typed decisions and stage
+> attestation. Either is useful without the other; the harness can run its
+> agents on any model endpoint, and the engine serves any client. The
+> `@praecise` npm scope is shared on purpose: it is the family, not either
+> product.
 
 > This package was previously published as `praecise`. That package name is
 > deprecated: install `@praecise/harness`. The command is still `praecise`.
