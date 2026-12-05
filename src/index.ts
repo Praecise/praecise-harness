@@ -39,6 +39,7 @@ export {
   defineConfig,
   isApprove,
   isAsk,
+  isDecide,
   isEach,
   isPlan,
   isRepeat,
@@ -191,6 +192,7 @@ export type {
   ToolSpec,
   UseStep,
   WhenStep,
+  DecideStep,
   WorkflowInput,
   WorkflowSpec,
 } from "./define.js";
@@ -308,6 +310,15 @@ export {
   embedderFor,
   // The same for a second opinion on what a store recalled.
   rerankerFor,
+  // Typed decisions: an endpoint that `speaks: "decide"` serves them, these use them.
+  decide,
+  decides,
+  deciderFor,
+  needsStronger,
+  pickEndpoint,
+  pickRung,
+  probability,
+  branchOn,
   // What a model is shown when what it is sent is not text: return media from a
   // function with `attach`, and teach the framework a kind of data with `registerReader`.
   attach,
@@ -379,6 +390,12 @@ export type {
   UiView,
   Stop,
   Embedder,
+  Decide,
+  Decider,
+  DecideAnswer,
+  DecideQuestion,
+  DecideSpec,
+  DecidedChoice,
   Delegate,
   // What `AskOptions.approve` is asked: a call the authority allows only with approval.
   StepUp,

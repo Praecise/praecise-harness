@@ -51,6 +51,8 @@ export interface ResolveHarnessOptions {
   planFor?: (agent: string) => import("../compile/plan.js").AgentPlan | undefined;
   /** Turns text into a vector, for an agent that remembers into a vector store. */
   embedder?: import("./embed.js").Embedder;
+  /** Asks an endpoint that decides, for an agent that escalates by decision. */
+  decider?: import("./decide.js").Decider;
   /** What a live session is opened over. The runtime's own `WebSocket` unless given. */
   WebSocket?: import("./wire/session.js").SocketConstructor;
   /** Where the bytes of an attachment carried by address are kept. */
@@ -107,6 +109,7 @@ export async function resolveHarness(options: ResolveHarnessOptions): Promise<Ha
     selves: options.selves,
     planFor: options.planFor,
     embedder: options.embedder,
+    decider: options.decider,
     blobs: options.blobs,
     host: options.host,
     depth: options.config?.limits?.depth,
@@ -149,6 +152,27 @@ export type { Consensus, Decision, Exploration, Reading, Shape } from "./routing
 export { stream } from "./stream.js";
 export { embedderFor } from "./embed.js";
 export { rerankerFor } from "./rerank.js";
+export {
+  branchOn,
+  decide,
+  decides,
+  deciderFor,
+  needsStronger,
+  pickEndpoint,
+  pickRung,
+  probability,
+  ESCALATE_ABOVE,
+} from "./decide.js";
+export type { Decide, Decider, DecideCall, DecideSpec, DecidedChoice, Routed } from "./decide.js";
+export { decideWire } from "./wire/decide.js";
+export type {
+  ChoiceQuestion,
+  DecideAnswer,
+  DecideQuestion,
+  Decided,
+  NoulQuestion,
+  ScoreQuestion,
+} from "./wire/decide.js";
 export { attach, kindOf, knownReaders, present, registerReader, takesOf } from "./modality.js";
 export type { Attached, Kind, Presented, Reader } from "./modality.js";
 export { knownDecoders, registerDecoder, show } from "./modality.js";

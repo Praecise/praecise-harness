@@ -75,6 +75,7 @@ import { traced, type TraceContext, type Tracer } from "./trace.js";
 import { renderNotes } from "./consolidate.js";
 import { Keeping } from "./keeping.js";
 import type { Embedder } from "./embed.js";
+import { needsStronger, type Decider } from "./decide.js";
 import { attachedIn, show, takesOf } from "./modality.js";
 import { REMEMBERING, WRITE_NOTE, memoryTools } from "./recollect.js";
 import { renderRecall } from "./memory.js";
@@ -110,6 +111,7 @@ import type {
   Usage,
 } from "./types.js";
 import { ProviderError } from "./types.js";
+import { backoff, PATIENCE_MS, RETRIES, BACKOFF_MS, transient } from "./retry.js";
 import { LiveSession, type OpenOptions } from "./session.js";
 import { sessionFor, type Session, type SocketConstructor } from "./wire/session.js";
 import { Batcher, type BatchOptions, type Seat } from "./wire/batch.js";
@@ -122,8 +124,6 @@ const MAX_DEPTH = 3;
 /** What a model may write when asked for notes on work in progress. */
 const SUMMARY_ROOM = 4_096;
 
-/** The longest an endpoint's own "try again in" is honoured for. Past this, another model is quicker. */
-const PATIENCE_MS = 30_000;
 
 /** What a request may call, and what is known about each of them. */
 interface Equipped {
@@ -331,6 +331,8 @@ export interface BuiltinOptions {
   planFor?: (agent: string) => AgentPlan | undefined;
   /** Turns text into a vector, for an agent that remembers into a vector store. */
   embedder?: Embedder;
+  /** Asks an endpoint that decides, for an agent that escalates by decision. */
+  decider?: Decider;
   /** Where the bytes of an attachment carried by address are kept. */
   blobs?: BlobStore;
   /** How many agents deep one request may go. See `Limits.depth`. Default 3. */
@@ -351,48 +353,6 @@ export interface BuiltinOptions {
    */
   host?: McpHost;
 }
-
-/**
- * Whether a failure says "not now" rather than "not this model".
- *
- * A rate limit and a server fault are both temporary properties of an endpoint, not
- * judgements about a rung's competence. Treating them as a reason to climb inverts the
- * economics of the whole ladder: load is exactly when limits are hit, so the cheap rung
- * sheds traffic to the expensive one at the busiest moment, and the bill arrives having
- * been caused by the mechanism meant to control it.
- */
-function transient(error: unknown): boolean {
-  if (!(error instanceof ProviderError)) return false;
-  // A limit that is about money rather than about the moment does not clear by waiting,
-  // and an endpoint that sends one says so in words and sends no time to wait.
-  if (error.status === 429 && !error.retryAfter && /spend_limit|insufficient_quota|billing/i.test(error.body)) {
-    return false;
-  }
-  return error.status === 429 || (error.status >= 500 && error.status < 600);
-}
-
-/** Attempts against one rung before its failure counts as the rung's, not the moment's. */
-const RETRIES = 2;
-
-/**
- * How long to wait before the first of those.
- *
- * Deliberately short — this default assumes a rate limit clearing, not an outage being
- * waited out, and a request holding a user is not the place to be patient. A deployment
- * whose endpoint is busy for a different reason says so in `limits.retryDelay`: an
- * endpoint that serves one request at a time is busy for as long as the one ahead takes,
- * which is nothing like the same scale.
- */
-const BACKOFF_MS = 200;
-
-/**
- * How long to wait, doubling, with jitter.
- *
- * Jitter is not decoration: without it every request that hit the same limit retries at
- * the same instant and rebuilds the spike that caused it.
- */
-const backoff = (attempt: number, base: number): number =>
-  base * 2 ** attempt * (0.5 + Math.random());
 
 /** Cheapest first, which is the order a ladder is climbed in. */
 const TIER_ORDER = new Map<Quality, number>([
@@ -466,6 +426,7 @@ export class BuiltinHarness implements Harness {
   private readonly retries: number;
   private readonly retryDelay: number;
   private readonly preference: Preference;
+  private readonly decider?: Decider;
   private readonly explore: number;
   private readonly random?: () => number;
   /**
@@ -513,6 +474,7 @@ export class BuiltinHarness implements Harness {
     this.tracer = options.tracer;
     this.selves = options.selves;
     this.planFor = options.planFor;
+    this.decider = options.decider;
     this.keeping = new Keeping({
       stateDir: options.stateDir,
       cipher: options.memory,
@@ -828,6 +790,20 @@ export class BuiltinHarness implements Harness {
     }
     plan = allowed.length === plan.rungs.length ? plan : { ...plan, rungs: allowed };
 
+    // One endpoint, where the caller named one. Like the bounds above it only removes rungs.
+    if (options.endpoint) {
+      const there = plan.rungs.filter((rung) => rung.provider === options.endpoint);
+      if (there.length) plan = { ...plan, rungs: there };
+      else note(`no model of this agent is on "${options.endpoint}"; the request was not narrowed to it`);
+    }
+
+    // Escalating by decision needs an endpoint that decides. Without one the ladder decides
+    // as it always did, and says so rather than quietly changing what the author asked for.
+    const escalating = plan.escalate && this.decider;
+    if (plan.escalate && !this.decider) {
+      note("this agent escalates by decision and no endpoint that decides is reachable; the ladder decides as usual");
+    }
+
     // What fits, divided once. Every rung of a ladder is the same endpoint, so
     // the first one is as good as any to ask how much room there is.
     const budget = budgetFor(plan.rungs[0]!.room);
@@ -1100,8 +1076,10 @@ export class BuiltinHarness implements Harness {
       // escalate to: an attempt with depth above it can still be the one that answers,
       // and only a demonstrable fault moves it. That is what makes it safe to hand the
       // reply over as it arrives — there is no second answer coming to disagree with it.
-      const checking = canVerify && !last;
-      const settled = !checking;
+      // A decision model judging the answer stands in for asking again and comparing.
+      const judged = Boolean(escalating) && !last;
+      const checking = canVerify && !last && !judged;
+      const settled = !checking && !judged;
 
       // A declared shape is never handed over as it arrives. What a model writes
       // on the way to an object is not the object, and half of one reads as
@@ -1320,6 +1298,44 @@ export class BuiltinHarness implements Harness {
         accepted = parsed;
         after = faults;
         break;
+      }
+
+      // A decision model says whether this answer needs the next rung: one forward pass over
+      // the request and the answer. More depth on this model comes first, as everywhere
+      // here; only then another model. An endpoint that fails to say leaves the answer
+      // standing, as a check that could not be afforded does.
+      if (judged) {
+        if (deeper && broken && !streamed) {
+          deepen(faults.malformed ? "the reply was not in the shape asked for" : "a tool errored");
+          continue;
+        }
+        const said = await needsStronger(this.decider!, {
+          asked: input,
+          answer: parsed.text,
+          above: plan.escalate?.above,
+          signal: options.signal,
+        }).catch((err: unknown) => {
+          note(`could not ask the decision endpoint whether this answer stands (${(err as Error)?.message ?? String(err)})`);
+          return undefined;
+        });
+        if (!said || !said.escalate) {
+          if (said) note(`the decision endpoint judged this answer sound (${Math.round(said.probability * 100)}% that it needs more)`);
+          accepted = parsed;
+          after = faults;
+          break;
+        }
+        const why = `the decision endpoint judged it needed more (${Math.round(said.probability * 100)}%)`;
+        if (deeper) {
+          deepen(why);
+          continue;
+        }
+        note(`${why}; asking a stronger model`);
+        climbing("a decision model said it needed more");
+        climbed = true;
+        replaced = parsed.text;
+        before = faults;
+        cross();
+        continue;
       }
 
       // Ask again and see whether the same answer comes back — a model that knows says it

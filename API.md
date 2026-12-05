@@ -46,12 +46,12 @@ A folder of these calls *is* the app. This is the only part most apps ever use.
 
 **Narrowing a step.** A `Step` is a union; these tell you which arm you have.
 
-`isAsk` · `isUse` · `isApprove` · `isWait` · `isPlan` · `isEach` · `isRepeat` · `isWhen`
+`isAsk` · `isUse` · `isApprove` · `isWait` · `isDecide` · `isPlan` · `isEach` · `isRepeat` · `isWhen`
 
 Each asks whether the step carries that discriminant as its OWN key with a value
 that is not `undefined` — so `{ ask: cond ? "x" : undefined, use: "svc.fallback" }`
 is a `use`, and a key inherited from a prototype does not classify anything.
-`STEP_KINDS` is the same eight names in the order the runner dispatches them, and
+`STEP_KINDS` is the same nine names in the order the runner dispatches them, and
 `kindsOf(step)` returns the ones a step carries. A step carrying more than one is
 refused when the workflow loads: nothing can tell which was meant, and guessing is
 how a nested body came to be validated, reported, and never run.
@@ -77,7 +77,7 @@ Supporting types:
 | `Published` | What every published thing declares: `access`, `effect`, `group`. |
 | `Access` | Who may reach it: `"open"`, `"gated"`, `"internal"`. |
 | `Effect` | What calling it does: `"read"`, `"write"`, `"destructive"`. |
-| `Step` | The step union, and its arms `AskStep`, `UseStep`, `ApproveStep`, `WaitStep`, `EachStep`, `WhenStep`, `RepeatStep`, `PlanStep`. A `WaitStep` stops a run until a CloudEvent of the `wait` type arrives, narrowed by `source` and `subject`, with a `timeout` in seconds and `onTimeout: "fail" \| "continue"`. |
+| `Step` | The step union, and its arms `AskStep`, `UseStep`, `ApproveStep`, `WaitStep`, `DecideStep`, `EachStep`, `WhenStep`, `RepeatStep`, `PlanStep`. A `WaitStep` stops a run until a CloudEvent of the `wait` type arrives, narrowed by `source` and `subject`, with a `timeout` in seconds and `onTimeout: "fail" \| "continue"`. |
 | `Check` | What a `repeat` runs until, and what a workflow's `outcome` asserts. |
 | `Ref` | A reference into the run's scope, written as text. |
 | `Returns` | A declared output shape: field names to plain-English hints, a JSON Schema object, or a Standard Schema validator. `DataOf<Declared>` is what `answer.data` is for one. |
@@ -222,6 +222,12 @@ itself. Every piece is optional and off until passed to `App.load`.
 | `attach` | Return something other than text from a function: `attach(result, ...attachments)`. |
 | `registerReader`, `knownReaders` | Teach the framework to show a kind of data to a model, by media type, and list the readers registered. A `Reader` is handed the attachment and its text, and returns what the model should read. Later registrations are asked first. |
 | `embedderFor` | The `Embedder` for the first reachable endpoint in `models` that names an `embeds` model, or nothing. `AppOptions.embedder` takes your own. |
+| `deciderFor` | The `Decider` for the first reachable endpoint in `models` that `speaks: "decide"`, or nothing. `AppOptions.decider` takes your own. A busy endpoint is asked again under `limits.retries` and `limits.retryDelay`. |
+| `decide`, `decides` | Ask for one typed choice: `decide(decider, { state, options, instructions })` returns `{ choice, probabilities, confidence, model }`, and the choice is always one of the options. `decides(decider)` binds the decider; that is `App.decide`, and `FunctionRunOptions.decide` in a function. Refused where no endpoint decides. |
+| `probability`, `needsStronger` | A yes-or-no question and the probability of yes; and the question `escalate: "decision"` asks of each answer. |
+| `pickRung`, `pickEndpoint` | Decide where a request goes before the call; they take a bound `Decide`, such as `App.decide`. Each returns the decision and `ask`: `{ floor, ceiling }` pinning a rung, or `{ endpoint }`, to spread into `AskOptions`. |
+| `branchOn` | A `decide` step and the `when` step over its `choice`, as two steps to spread into `steps`. |
+| `DecideStep` | `{ id, decide, state, options }`. Output `{ choice, probabilities, confidence, model }`, recorded in the run; a resume does not ask again. Needs an endpoint that decides, else the step fails and says so; fewer than two options is refused at load. |
 | `rerankerFor` | The `Reranker` for the first reachable endpoint that names a `reranks` model, or nothing. `AppOptions.reranker` takes your own. |
 | `registerDecoder`, `knownDecoders`, `show` | Teach the framework to take apart media an endpoint cannot be sent (a `Decoder` answers a `Decoded`: stills and sound), list the decoders registered, and work out what a model is shown for a set of attachments (`Showing`). |
 | `ffmpegDecoder` | The decoder that ships, for video, over an `ffmpeg` binary the app names. Types: `FfmpegOptions`, `FfmpegRun`. |
@@ -246,7 +252,10 @@ reports `cost`, by currency, where the endpoints that answered declared
 `prices`, and `unpricedTokens` where some did not. `Answer` is generic in its
 `data`, and carries `ui` (the `UiView`s tools brought with their results).
 A `ModelProvider` may also declare `reranks`, `uploads`, `batch`, `realtime`,
-`computer` and `prices`.
+`computer` and `prices`. `speaks: "decide"` names an endpoint that answers typed
+questions with probabilities; its model is the first of `fast`, `balanced`, `best` that is
+named. `AgentSpec.escalate` (`"decision"`, or `{ by: "decision", above }`) has such an
+endpoint judge each answer, and `AskOptions.endpoint` keeps a request to one endpoint's rungs.
 
 A `Message` of any role may carry `attachments`: what was sent with a question, or
 what a tool returned with its result. `ChatResponse.attachments` and
@@ -296,6 +305,7 @@ be left alone, in milliseconds.
 | --- | --- |
 | `chatWire`, `messagesWire`, `contentsWire`, `responsesWire`, `interactionsWire` | The shapes that ship. |
 | `adapterFor` | The adapter registered for a shape. |
+| `decideWire` | The `decide` shape: `POST {url}/v1/systemone`, System One questions `choice`, `score` and `noul` in, one answer each out. Not a `ChatAdapter` and never a rung: an endpoint that `speaks: "decide"` is reached through `deciderFor`. |
 | `registerWire`, `knownWires` | Teach the framework a new shape (replacing a built-in is refused), and list what is registered. |
 
 A `chat` endpoint that ignores `stream: true` and answers with one buffered JSON

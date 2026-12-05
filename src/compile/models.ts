@@ -15,12 +15,15 @@
 import type { ModelProvider, Quality } from "../define.js";
 import { ROOM } from "../harness/budget.js";
 import { priceFor, type Price } from "../harness/cost.js";
+import { DECIDE } from "../harness/wire/decide.js";
 
 /**
  * The name of a request shape an endpoint speaks.
  *
  * Three ship — "messages", "chat", "contents", each named after the field it carries its
- * conversation in — and an app may register more. It is a string rather than a union of
+ * conversation in — and an app may register more. "decide" is the odd one out: it names an
+ * endpoint that answers typed questions with probabilities and holds no conversation, so it
+ * is never a rung (see `chooseDeciders`). It is a string rather than a union of
  * the three because a closed union made a fourth vendor unreachable without a fork: the
  * `ChatAdapter` interface was public and typechecked, and there was nowhere to put an
  * implementation of it. `adapterFor` refuses an unregistered name and says which are
@@ -126,6 +129,7 @@ export function chooseProviders(
   providers: Record<string, ModelProvider> | undefined,
   env: Env,
   prefer?: string,
+  deciding = false,
 ): Chosen[] {
   const entries = Object.entries(providers ?? {});
   const ordered = prefer
@@ -135,6 +139,9 @@ export function chooseProviders(
   const reachable: Chosen[] = [];
   for (const [name, provider] of ordered) {
     if (!provider.url) continue;
+    // An endpoint that decides has no conversation to hold, so it is never on a ladder; the
+    // ones that do hold one are never asked a typed question.
+    if ((provider.speaks === DECIDE) !== deciding) continue;
     // An endpoint you host yourself may need no credential at all — a llama.cpp server
     // on the local network is the ordinary case. `credential: ""` says so explicitly.
     // Omitting the field still defaults to NAME_API_KEY, so this branch cannot be
@@ -156,7 +163,7 @@ export function chooseProviders(
   // appended to one that did. An app naming its own endpoints has said where its work
   // goes, and quietly adding another vendor to the end of that list would send requests
   // somewhere the config never mentions.
-  if (reachable.length) return reachable;
+  if (reachable.length || deciding) return reachable;
 
   const key = env.PRAECISE_API_KEY;
   if (!key) return [];
@@ -171,6 +178,10 @@ export function chooseProviders(
     },
   ];
 }
+
+/** The endpoints that answer typed decisions and can be reached, in preference order. */
+export const chooseDeciders = (providers: Record<string, ModelProvider> | undefined, env: Env): Chosen[] =>
+  chooseProviders(providers, env, undefined, true);
 
 /**
  * The single best provider, kept for callers that want one endpoint rather than a
@@ -198,7 +209,7 @@ export function unreachableEndpoints(
   providers: Record<string, ModelProvider> | undefined,
   env: Env,
 ): string[] {
-  return Object.entries(providers ?? {}).map(([name, provider]) =>
+  return Object.entries(providers ?? {}).filter(([, provider]) => provider.speaks !== DECIDE).map(([name, provider]) =>
     !provider.url
       ? `"${name}" declares no \`url\``
       : `"${name}" needs ${credentialFor(name, provider)} to be set${
