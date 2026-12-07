@@ -2526,6 +2526,15 @@ with the verified approver attached. Once untrusted output (a fetched page, an i
 has been read, every later action in that conversation or run is marked `tainted`, so
 the authority can insist on a person for anything the text might have put there.
 
+The signature proves who approved, not what they were shown. Where that matters, wrap
+the verifier: `approvals: { verify: withTrustedView(verify) }`. Approving one action
+then also needs the signed answer of a trusted view (a frame from its own origin that
+renders the action from signed data) that displayed exactly that action: the authority
+names the digest with `actionDigest(action)`, the page sends the same action to the
+view with `gateNonce(run.id, step)` as nonce, and the decision is presented as
+`signature: JSON.stringify({ view, by })`, where `by` is what `verify` checks. Without
+the wrapper nothing changes.
+
 An authority can be a policy in prose, read against each call by a model:
 
 ```ts

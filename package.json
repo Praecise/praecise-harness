@@ -50,6 +50,7 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
+    "vendor:check": "node src/vendor/kernel/tools/vendor-kernel.mjs --check",
     "build": "npm run clean && tsc -p tsconfig.build.json && node scripts/reference-node-types.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -1,0 +1,57 @@
+Evidence kernel: specification, conformance vectors, verifier, trusted view, attestation verifiers,
+measured runtime and release tooling
+Copyright 2026 Boli and contributors
+
+Licence
+-------
+Licensed under either of
+
+  * Apache License, Version 2.0 (LICENSE-APACHE or https://www.apache.org/licenses/LICENSE-2.0)
+  * MIT license (LICENSE-MIT or https://opensource.org/licenses/MIT)
+
+at your option. SPDX: MIT OR Apache-2.0. This covers the specification text, the conformance vectors, the
+verifier, the TypeScript wrapper, the trusted view and its native counterparts, the attestation verifiers, the
+measured runtime, the trusted-view demo and the release tooling in this repository.
+
+Decision record: on 7 December 2026 the owner decided that the methodologies and the core kernel are open
+source under a permissive licence (Apache-2.0, refined the same day to the dual MIT OR Apache-2.0 form).
+Hosted services, policy engines, dashboards and financial-services implementations built around the kernel
+are separate commercial works and are not in this repository.
+
+Contributions
+-------------
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this work
+by you, as defined in the Apache-2.0 licence, shall be dual licensed as above, without any additional terms
+or conditions.
+
+Contributors
+------------
+This kernel is developed by Boli and its contributors. Boli is independent. Praecise is one of the contributors
+to its development. A contributor holds no ownership of Boli or of this kernel beyond the copyright in its own
+contributions, which are licensed as above.
+
+Third-party code
+----------------
+No third-party source code is copied into this repository. Dependencies are pinned in Cargo.lock and the
+package-lock.json files; each keeps its own licence. The launcher (runtime/host) depends on wasmtime (Apache-2.0 WITH LLVM-exception) and calls the tpm2-tools
+command line programs, which are not included. Every Rust dependency of the verifier is offered under
+MIT, Apache-2.0, BSD-3-Clause or Unicode-3.0 terms (most under "MIT OR Apache-2.0"), all compatible with both
+licences of this work.
+
+attest/test/fixtures/ holds recorded attestation statements and vendor test vectors from third parties, used as
+test data only: an App Attest sample from veehaitch/devicecheck-appattest (Apache-2.0), Android key attestation
+chains from android/keyattestation (Apache-2.0), an SEV-SNP report and certificates from google/go-sev-guest
+(Apache-2.0), a TDX quote from google/go-tdx-guest (Apache-2.0), and the vendors' published root certificates.
+Their provenance is recorded in the README files beside them.
+
+tools/pq-kat/kat_wots.c and kat_xmss.c are this project's own test harnesses. To regenerate the known-answer
+files they are compiled against the XMSS reference implementation (github.com/XMSS/xmss-reference, CC0-1.0),
+which is not included here.
+
+release/dev/ holds development signing material (public keys, a transparency-log checkpoint and a trust
+root) for the reproducible-release recipe. It contains no private key.
+
+Trademarks
+----------
+Neither licence grants permission to use the Boli name or marks, or those of any contributor or of products
+built on this kernel.
