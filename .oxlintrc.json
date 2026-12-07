@@ -40,7 +40,7 @@
     "no-console": "off"
   },
 
-  "ignorePatterns": ["dist/**", ".praecise/**", ".tmp-ts-*/**", "node_modules/**"],
+  "ignorePatterns": ["dist/**", "src/vendor/**", ".praecise/**", ".tmp-ts-*/**", "node_modules/**"],
 
   "overrides": [
     {

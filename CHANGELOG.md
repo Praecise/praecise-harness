@@ -9,6 +9,14 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+### Added
+
+- `withTrustedView(verify)`, `actionDigest(action)` and `gateNonce(runId, step)`: an approval gate the
+  authority raised for one action can require the signed answer of a trusted view that displayed that action, as
+  well as the proof of who approved. The check is the shared kernel's (`praecise-core`, trusted view
+  specification, section 5), vendored under `src/vendor/kernel` and pinned by `src/vendor/kernel.lock.json`.
+  Without the wrapper nothing changes.
+
 ## 1.4.0 - 2026-12-05
 
 ### Added

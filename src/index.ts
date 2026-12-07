@@ -55,6 +55,9 @@ export {
 export { PRAECISE_SERVICES, praecise, praeciseServices } from "./praecise-services.js";
 export type { PraeciseService } from "./praecise-services.js";
 export { StepUpRequired, allOf } from "./authority.js";
+// An approval of one action given on a trusted view: the shared kernel check, wrapped around the app's `verify`.
+export { actionDigest, gateNonce, withTrustedView } from "./trusted-view.js";
+export type { TrustedViewAnswer, TrustedViewApproval } from "./trusted-view.js";
 export { environment, fileVault, keychainVault, memoryVault, secretCipher } from "./environment/index.js";
 export type {
   Account,

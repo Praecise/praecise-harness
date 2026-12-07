@@ -1,0 +1,12 @@
+{
+ "kernel_commit": "3d6ff36a9bc108fd9c228b94ba1b2109272c53c2",
+ "note": "Written by the kernel tool tools/vendor-kernel.mjs. Do not edit the vendored files by hand.",
+ "files": {
+  "kernel/LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+  "kernel/LICENSE-MIT": "20e3738ae5e38bf790b3cf041450ebe18b1a0c041672eb65725ab1b9477b1c1d",
+  "kernel/NOTICE": "1c23f69e01cbbb17c366c879e873f9af22e6af24acdd46d1b4669513ce72b6cf",
+  "kernel/tools/vendor-kernel.mjs": "aa6c3b31089ddf1f75027eea675f84793b27e8ad7698f42fcb8394f1824ce45f",
+  "kernel/trusted-view/host/approval.ts": "f1815ff6ed48b7d6a539276fc71fcb795a1a6b1ff7af19c2040928e68961ae84",
+  "kernel/trusted-view/host/view.ts": "3ccc6176d494fad38bf4fe0aeef4a24fabee435d9c7f90b606024c78134d14c5"
+ }
+}

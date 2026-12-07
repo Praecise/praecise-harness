@@ -1,0 +1,6 @@
+{
+  "dir": "src/vendor",
+  "paths": [
+    "trusted-view/host"
+  ]
+}

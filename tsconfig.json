@@ -45,6 +45,8 @@
     "moduleDetection": "force",
 
     "skipLibCheck": true,
+    // The vendored kernel sources import each other as `.ts`; the build writes those imports as `.js`.
+    "rewriteRelativeImportExtensions": true,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,

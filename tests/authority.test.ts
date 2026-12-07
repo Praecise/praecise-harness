@@ -11,6 +11,7 @@ import { App } from "../src/app.js";
 import type { Attempt } from "../src/define.js";
 import type { Authority, Verdict } from "../src/authority.js";
 import type { ApprovalClaim } from "../src/workflow/run.js";
+import { actionDigest, gateNonce, withTrustedView } from "../src/trusted-view.js";
 import { MODEL_ENV, TEST_ENDPOINT, cleanup, FRAMEWORK, makeProject, stubModel } from "./helpers.js";
 
 const roots: string[] = [];
@@ -206,6 +207,70 @@ describe("a step-up on a workflow step", () => {
     expect(run.tainted).toBe(true);
     expect(run.status).toBe("waiting");
     expect(authority.seen.find((a) => a.tool === "pay")?.tainted).toBe(true);
+    await app.close();
+  });
+});
+
+describe("a step-up approved on a trusted view", () => {
+  /** What a trusted view does when the person presses Approve: it signs its answer with the key it made when it loaded. */
+  async function viewAnswer(nonce: string, transactionSha256: string, decision = "approved") {
+    const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign"])) as CryptoKeyPair;
+    const key = Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64");
+    const fields = { decision, descriptor_sha256: null, nonce, reason: null, receipt_id: null, transaction_sha256: transactionSha256, v: 1, verifier_sha256: "ab".repeat(32) };
+    const text = JSON.stringify(fields);
+    const signature = Buffer.from(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, pair.privateKey, Buffer.from(text))).toString("base64");
+    return { type: "result" as const, result_canonical: text, signature, public_key: key };
+  }
+
+  /** Asks for approval above 10, naming the action the way a trusted view hashes it. */
+  const authority: Authority = {
+    async check(attempt): Promise<Verdict> {
+      const action = attempt.action;
+      if (!action || Number(action.amount) <= 10) return { allow: true };
+      const digest = await actionDigest({ counterparty: String(action.counterparty), amount: String(action.amount) });
+      if (attempt.approvals?.some((a) => a.digest === digest && a.subject === "carol")) return { allow: true };
+      return { stepUp: `pay ${action.amount} to ${action.counterparty}`, digest };
+    },
+  };
+  /** Proves "carol" for the word "carol-passkey". */
+  const who = async (_claim: ApprovalClaim, signature: string) => (signature === "carol-passkey" ? "carol" : undefined);
+
+  it("releases the action only with the view's signed approval of that action and the proof of who approved", async () => {
+    const root = await project();
+    const app = await App.load({ root, env: MODEL_ENV, authority, approvals: { verify: withTrustedView(who) } });
+    const waiting = await app.startWorkflow("settle", {});
+    expect(waiting.status).toBe("waiting");
+    const digest = await actionDigest({ counterparty: "bob", amount: "50" });
+    expect(waiting.waitingFor).toMatchObject({ step: "pay:approve", digest });
+    const nonce = gateNonce(waiting.id, "pay:approve");
+    const present = (view: unknown, by = "carol-passkey") =>
+      app.resumeWorkflow(waiting.id, { approved: true, approver: "carol", signature: JSON.stringify({ view, by }) });
+
+    // The identity proof alone is no longer enough, and neither is the view alone.
+    await expect(app.resumeWorkflow(waiting.id, { approved: true, approver: "carol", signature: "carol-passkey" })).rejects.toThrow(/does not verify/);
+    await expect(present(await viewAnswer(nonce, digest), "someone-else")).rejects.toThrow(/does not verify/);
+    // An answer about another action, for another gate, or a rejection does not release it.
+    await expect(present(await viewAnswer(nonce, await actionDigest({ counterparty: "mallory", amount: "50" })))).rejects.toThrow(/does not verify/);
+    await expect(present(await viewAnswer(gateNonce("another-run", "pay:approve"), digest))).rejects.toThrow(/does not verify/);
+    await expect(present(await viewAnswer(nonce, digest, "rejected"))).rejects.toThrow(/does not verify/);
+    const good = await viewAnswer(nonce, digest);
+    await expect(present({ ...good, result_canonical: good.result_canonical.replace("approved", "approveD") })).rejects.toThrow(/does not verify/);
+
+    const done = await present(good);
+    expect(done.status).toBe("done");
+    expect(done.outputs.pay).toEqual({ paid: "bob", amount: "50" });
+    expect(done.approvals?.[0]).toMatchObject({ step: "pay:approve", subject: "carol", digest });
+    await app.close();
+  });
+
+  it("leaves a refusal to the identity check alone", async () => {
+    const root = await project();
+    const app = await App.load({ root, env: MODEL_ENV, authority, approvals: { verify: withTrustedView(who) } });
+    const waiting = await app.startWorkflow("settle", {});
+    const refused = await app.resumeWorkflow(waiting.id, { approved: false, approver: "carol", signature: "carol-passkey" });
+    // The refusal is recorded under the identity `verify` proved, and nothing is paid.
+    expect(refused.approvals?.[0]).toMatchObject({ step: "pay:approve", approved: false, subject: "carol" });
+    expect(refused.outputs.pay).not.toEqual({ paid: "bob", amount: "50" });
     await app.close();
   });
 });
