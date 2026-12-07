@@ -1,5 +1,5 @@
 {
- "kernel_commit": "3d6ff36a9bc108fd9c228b94ba1b2109272c53c2",
+ "kernel_commit": "c38138db33005d8d1d22871d0e6e286a727aa7ef",
  "note": "Written by the kernel tool tools/vendor-kernel.mjs. Do not edit the vendored files by hand.",
  "files": {
   "kernel/LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
