@@ -1,5 +1,5 @@
-Evidence kernel: specification, conformance vectors, verifier, trusted view, attestation verifiers,
-measured runtime and release tooling
+Boli kernel: evidence specification, conformance vectors, verifier, trusted view, attestation verifiers,
+measured runtime, post-quantum bindings and release tooling
 Copyright 2026 Boli and contributors
 
 Licence
@@ -11,10 +11,9 @@ Licensed under either of
 
 at your option. SPDX: MIT OR Apache-2.0. This covers the specification text, the conformance vectors, the
 verifier, the TypeScript wrapper, the trusted view and its native counterparts, the attestation verifiers, the
-measured runtime, the trusted-view demo and the release tooling in this repository.
+measured runtime, the TypeScript sources, the solver, the contracts, the open finance layer under finance/, the trusted-view
+demo and the release tooling in this repository.
 
-Decision record: on 7 December 2026 the owner decided that the methodologies and the core kernel are open
-source under a permissive licence (Apache-2.0, refined the same day to the dual MIT OR Apache-2.0 form).
 Hosted services, policy engines, dashboards and financial-services implementations built around the kernel
 are separate commercial works and are not in this repository.
 
@@ -48,8 +47,17 @@ tools/pq-kat/kat_wots.c and kat_xmss.c are this project's own test harnesses. To
 files they are compiled against the XMSS reference implementation (github.com/XMSS/xmss-reference, CC0-1.0),
 which is not included here.
 
-release/dev/ holds development signing material (public keys, a transparency-log checkpoint and a trust
-root) for the reproducible-release recipe. It contains no private key.
+solver/ and src/bitcoin/ (the Bitcoin binding) follow a construction described in a published paper. The
+implementation is independent and clean-room: no code of the paper's reference repository was read, copied or
+used. solver/NOTICE records what was and was not read. Its dependency secp256k1 is CC0-1.0.
+
+contracts/pq-account/ imports two interface files of the ERC-4337 reference implementation at v0.8.0 (MIT). Its
+tests also use the reference EntryPoint (GPL-3.0) and forge-std (MIT OR Apache-2.0); setup.sh fetches them for
+testing and they are not part of this repository.
+
+src/signer/quorum/threshold-mldsa.ts and threshold-mldsa-distributed.ts start an external threshold-signing
+program that wraps the academic reference implementation of ePrint 2026/013. Neither that program nor any part
+of the reference implementation is in this repository.
 
 Trademarks
 ----------

@@ -2,3 +2,9 @@ Praecise Harness
 Copyright 2026 Praecise LTD and contributors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Kernel files
+------------
+src/vendor/kernel/ holds files of the Boli kernel, https://github.com/bolitechnology/kernel (MIT OR Apache-2.0),
+taken with the kernel's own tool at the commit named in src/vendor/kernel.lock.json. Their notice is
+src/vendor/kernel/NOTICE.
