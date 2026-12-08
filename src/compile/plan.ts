@@ -17,6 +17,7 @@ import { budgetFor, tokens } from "../harness/budget.js";
 import type { Delegate } from "../harness/faculties.js";
 import type { AskCaller, Message, NativeTool } from "../harness/types.js";
 import { knowledgeTool, packKnowledge, READ_KNOWLEDGE } from "./outline.js";
+import { LOOK_UP } from "../harness/hops.js";
 import { READ_SKILL, skillsFor, skillsSection, skillTool } from "./skills.js";
 import { MEMORY_TOOLS } from "../harness/recollect.js";
 import type { Schedule } from "../schedule.js";
@@ -130,6 +131,8 @@ export interface AgentPlan {
   turns?: number;
   /** Whether it may ask the strongest model on its ladder for advice. */
   advisor?: boolean;
+  /** Whether it is given `look_up` where its documents are outlined, and its bound. */
+  hops?: { questions?: number };
   /** What decides that an answer needs the next rung, where its author said. See `AgentSpec.escalate`. */
   escalate?: { by: "decision"; above?: number };
   /** Whether it may start the agents it delegates to in the background. */
@@ -498,6 +501,10 @@ export async function planAgent(
     problems.push(`\`${READ_KNOWLEDGE}\` is the tool that reads this app's documents; rename the one in tools`);
   }
 
+  if (spec.hops && instructions.outlined && named.includes(LOOK_UP)) {
+    problems.push(`\`${LOOK_UP}\` is the tool \`hops\` gives an agent; rename the one in tools`);
+  }
+
   // What a declared shape will and will not be held to, said where an author will see it.
   if (spec.returns) {
     const declared = shapeOf(spec.returns);
@@ -548,6 +555,7 @@ export async function planAgent(
     ...(delegates.length ? { delegates } : {}),
     turns: Math.max(1, Math.trunc(spec.turns ?? DEFAULT_TURNS)),
     ...(spec.advisor ? { advisor: true } : {}),
+    ...(spec.hops ? { hops: spec.hops === true ? {} : spec.hops } : {}),
     ...(spec.escalate
       ? { escalate: typeof spec.escalate === "string" ? { by: spec.escalate } : spec.escalate }
       : {}),

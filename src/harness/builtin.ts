@@ -34,6 +34,7 @@ import { join } from "node:path";
 import type { AgentPlan, LocalTool, Rung } from "../compile/plan.js";
 import { DEFAULT_TURNS, narrowKnowledge, schemaFromReturns } from "../compile/plan.js";
 import { READ_KNOWLEDGE } from "../compile/outline.js";
+import { LOOK_UP, lookUpTool } from "./hops.js";
 import { READ_SKILL } from "../compile/skills.js";
 import type { Action, Attempt, Effect, GuardSpec, HooksSpec, Preference, Quality, Recent, Trust } from "../define.js";
 import { judge, stepUpSentence, type Authority } from "../authority.js";
@@ -911,7 +912,7 @@ export class BuiltinHarness implements Harness {
       turns: history.length,
       // The tools an agent works with. The one that reads the rest of a long result is
       // not a reason to think a request is harder.
-      tools: tools.filter((tool) => tool.name !== READ_RESULT).length,
+      tools: tools.filter((tool) => tool.name !== READ_RESULT && tool.name !== LOOK_UP).length,
       structured: Boolean(plan.returns),
     };
 
@@ -1708,6 +1709,31 @@ export class BuiltinHarness implements Harness {
     return reply.text.trim() || "The advisor had nothing to add.";
   }
 
+  /** One small question of `look_up`, put to the cheapest rung this request may use. */
+  private async sub(
+    plan: AgentPlan,
+    system: string,
+    content: string,
+    usage: Usage,
+    options: AskOptions,
+  ): Promise<string> {
+    const rung = plan.rungs[0]!;
+    const reply = await this.call(
+      rung,
+      this.request(rung, {
+        system,
+        messages: [{ role: "user", content }],
+        effort: 0,
+        signal: options.signal,
+      }),
+      "lookup",
+      plan.name,
+      options,
+    );
+    count(usage, reply.usage, rung.price, plan.rungs.some((other) => other.price));
+    return reply.text;
+  }
+
   /**
    * How a rung is spoken to for this request: directly, or through the pile the request
    * is being batched in, where it is in one and the endpoint has not opted out.
@@ -1941,6 +1967,24 @@ export class BuiltinHarness implements Harness {
       );
     }
     if (plan.background && delegates.length) own.push(...crewTools(crew));
+    // Only where the documents were outlined: what is already in the prompt needs no
+    // looking up. It reads what `read_knowledge` reads, after any narrowing.
+    const outlined = plan.locals.some((local) => local.name === READ_KNOWLEDGE);
+    if (plan.hops && outlined && plan.knowledge && !own.some((local) => local.name === LOOK_UP)) {
+      own.push(
+        lookUpTool({
+          docs: plan.knowledge.docs,
+          questions: plan.hops.questions,
+          room: budget.toolOutput,
+          note,
+          ask: (system, content) => this.sub(plan, system, content, usage, options),
+          callsLeft: () => {
+            const tally = (options as Tallied)[TALLY];
+            return tally?.max === undefined ? Infinity : tally.max - tally.calls;
+          },
+        }),
+      );
+    }
     if (plan.advisor && plan.rungs.length > 1) {
       own.push(consultTool((question, transcript) => this.advise(plan, question, transcript, usage, options)));
     }

@@ -11,6 +11,9 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Added
 
+- `AgentSpec.hops`: a `look_up` tool for answers spread over documents too big for the prompt. The question is
+  broken into smaller ones, each answered from its own passages with its source. Off by default; model calls it
+  makes are metered with the purpose `lookup`.
 - `withTrustedView(verify)`, `actionDigest(action)` and `gateNonce(runId, step)`: an approval gate the
   authority raised for one action can require the signed answer of a trusted view that displayed that action, as
   well as the proof of who approved. The check is the shared kernel's (`praecise-core`, trusted view

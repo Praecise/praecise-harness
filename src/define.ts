@@ -149,6 +149,13 @@ export interface AgentSpec<Declared extends Returns = Returns> extends Published
    */
   advisor?: boolean;
   /**
+   * Give this agent `look_up`: a question whose answer is spread over its documents is
+   * broken into smaller ones, each answered from its own passages with its source. Off by
+   * default, and only there when the documents do not fit the prompt. `questions` bounds
+   * the smaller ones one request may ask: 6 unless said, 12 at most.
+   */
+  hops?: boolean | { questions?: number };
+  /**
    * Let this agent start the agents it names in `tools` in the background: the other
    * agent works while this one carries on, and this one may check on it, tell it
    * something more, cancel it, and collect its answer. Off by default, and it means
