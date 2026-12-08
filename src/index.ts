@@ -99,6 +99,7 @@ export {
   thumbprint,
   verifySignature,
 } from "./botauth.js";
+export { identityFetch, type AgentIdentity } from "./identity.js";
 export type { BotSigner, Ed25519PublicJwk, SignatureParams, SignedRequest, Verification } from "./botauth.js";
 export { CursorFile, runIdFor } from "./sources.js";
 // A clock is a source: runs that start because it is time.

@@ -11,6 +11,10 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Added
 
+- `identity: { service, token }`: a verified agent identity whose key is held by an identity service. Requests to the
+  agent's sites are signed there (Web Bot Auth), within its owner's delegation. Off unless passed.
+  `identityFetch` is exported for use without an app.
+
 - `AgentSpec.hops`: a `look_up` tool for answers spread over documents too big for the prompt. The question is
   broken into smaller ones, each answered from its own passages with its source. Off by default; model calls it
   makes are metered with the purpose `lookup`. Measured on `qwen4-35b-a3b` with the synthetic set in

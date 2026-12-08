@@ -43,6 +43,7 @@ import { StepUpRequired, allOf, judge, type Authority } from "./authority.js";
 import type { Journal, Sandbox } from "./journal.js";
 import { payingFetch, type Payer } from "./payments.js";
 import { signingFetch, type BotSigner } from "./botauth.js";
+import { identityFetch, type AgentIdentity } from "./identity.js";
 import { deriveFiles, writeFiles, type WriteResult } from "./project/install.js";
 import { review, type Accepted, type Candidate, type Note } from "./harness/consolidate.js";
 import { Keeping, type Holdings } from "./harness/keeping.js";
@@ -239,6 +240,11 @@ export interface AppOptions {
    * signature, and the dev server serves the key directory. Off unless passed.
    */
   botAuth?: BotSigner;
+  /**
+   * A verified agent identity held by an identity service: requests to the agent's sites are signed there, within what
+   * its owner delegated. Off unless passed, and not together with `botAuth`.
+   */
+  identity?: AgentIdentity;
   /**
    * Who is told what runs do: started, waiting at a gate, done, failed, cancelled — as
    * CloudEvents, to a function or as a signed webhook (Standard Webhooks). The
@@ -588,7 +594,12 @@ export class App {
     const env = options.env ?? process.env;
     // Signing sits under paying, so the request that answers 402 and the one retried
     // with the proof are each signed, with their own nonce.
-    const outbound = options.botAuth ? signingFetch(options.fetch ?? fetch, options.botAuth) : (options.fetch ?? fetch);
+    if (options.botAuth && options.identity) throw new Error("Pass `botAuth` (a key you hold) or `identity` (a key a service holds), not both.");
+    const outbound = options.botAuth
+      ? signingFetch(options.fetch ?? fetch, options.botAuth)
+      : options.identity
+        ? identityFetch(options.fetch ?? fetch, options.identity)
+        : (options.fetch ?? fetch);
     const fetchImpl = options.payer ? payingFetch(outbound, options.payer) : outbound;
 
     // A plugin's setup runs before anything is planned: a request shape it registers has

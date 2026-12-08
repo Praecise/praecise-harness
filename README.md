@@ -2597,6 +2597,25 @@ handed the call and its digest, puts the question to a person, and returns the
 approval once `app.approvalOf(asking, decision)` has verified it. The authority
 is then asked again with the approval attached.
 
+## Signed requests
+
+Off unless you pass one of two options to `createApp`.
+
+| Option | The key | Signs |
+| --- | --- | --- |
+| `botAuth: { privateKey, agent }` | an Ed25519 key your process holds; the dev server publishes the key directory | every outbound request |
+| `identity: { service, token }` | held by an identity service, such as Praecise Verified Agents | requests to the agent's sites only |
+
+```ts
+const app = await createApp(definition, {
+  identity: { service: process.env.VERIFIED_AGENTS_URL!, token: process.env.VERIFIED_AGENT_TOKEN! },
+});
+```
+
+With `identity` the owner decides which sites, read or act, and until when, and can revoke at once. A request the
+service will not sign is still sent, unsigned (`onUnsigned` says why). Requests are signed when they leave through the
+app's fetch: code that calls the global `fetch` and pages loaded by the built-in browser are not signed.
+
 ## Config
 
 Optional. A project needs none.
