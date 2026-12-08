@@ -752,8 +752,11 @@ passage it was shown is dropped. The agent writes the reply from what was found,
   (purpose `lookup`), and leave two calls for the answer.
 - If anything fails, the closest passages are returned instead.
 - A source shows that the passage was read, not that it proves the sentence.
-- It spends more model calls than reading does. Measure on your own documents first:
-  [`examples/multi-hop`](examples/multi-hop) shows how.
+- It spends more model calls than reading does, and on the one real-model run so far it
+  gained nothing: reading already answered all twelve multi-hop questions. Turn it on
+  when your own documents show reading failing, for instance where headings do not say
+  which section to open. [`examples/multi-hop`](examples/multi-hop) has the numbers and
+  shows how to measure.
 
 The way of asking follows the query protocol of
 [MeMo](https://arxiv.org/abs/2605.15156), with passages where it has a trained model.
