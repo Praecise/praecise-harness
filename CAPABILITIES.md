@@ -143,6 +143,7 @@ every shape a provider speaks is spoken correctly, not that a provider is named.
 | 6.9 | A meter asked before every model call the runtime makes, and told what each took | built | `harness/meter.ts`, `AppOptions.meter`. Live sessions and embeddings are not metered. |
 | 6.10 | An app with no model endpoint answers with a placeholder, or refuses under `strict`; one whose configured endpoints cannot be reached always refuses | built | `AppConfig.strict`, `PRAECISE_STRICT`, `harness/index.ts` |
 | 6.11 | A ceiling on asks in flight at once, and on the length of one input | built | `AppOptions.askConcurrency`, `AppOptions.maxInput` |
+| 6.12 | Multi-hop look-up over outlined documents, with a source for each part | built | `lookUpTool`, `AgentSpec.hops` |
 
 ## 7. Memory and data
 

@@ -29,10 +29,11 @@ import type { AskCaller, ChatRequest, ChatResponse } from "./types.js";
  *   "sample"        — the same question asked again, to check an answer against itself
  *   "summary"       — notes on a stretch of work that has outgrown its room
  *   "advice"        — the strongest rung consulted by an agent answering on a cheaper one
+ *   "lookup"        — a sub-question of `look_up`, or the planning of them
  *   "transcription" — a recording written down for a rung that cannot hear
  *   "classifier"    — the permission classifier deciding on a tool call
  */
-export type CallPurpose = "answer" | "sample" | "summary" | "advice" | "transcription" | "classifier";
+export type CallPurpose = "answer" | "sample" | "summary" | "advice" | "lookup" | "transcription" | "classifier";
 
 /** One model call about to be made, as a meter is shown it. */
 export interface MeteredCall {

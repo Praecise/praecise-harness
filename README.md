@@ -726,6 +726,38 @@ says what it would do next in at most about two thousand tokens and does none of
 work. The cheaper model carries on. It is not offered while the strongest model is
 itself answering.
 
+### Answers spread over several documents
+
+Documents too big for the prompt are outlined, and the agent reads them a section
+at a time. `hops` helps with a question that no one section answers:
+
+```ts
+export default agent({
+  role: "You answer questions about the company.",
+  hops: true, // or { questions: 8 }
+});
+```
+
+The agent gets a `look_up` tool. It tries one search first, and where one section
+carries the question, that is the result. Otherwise a model breaks the question into
+smaller ones, in up to three rounds so that a name found in one can be asked about
+in the next. Each is answered from its own passages, and an answer that names no
+passage it was shown is dropped. The agent writes the reply from what was found, with
+`[source: document § heading]` for each part.
+
+- Off by default. It does nothing for documents that fit the prompt, and reads only
+  what the agent `knows`, never its memory of conversations.
+- 6 smaller questions a request unless said, 12 at most, fewer where `room` is small.
+  They go to the cheapest model of the ladder, count against `maxCalls` and a meter
+  (purpose `lookup`), and leave two calls for the answer.
+- If anything fails, the closest passages are returned instead.
+- A source shows that the passage was read, not that it proves the sentence.
+- It spends more model calls than reading does. Measure on your own documents first:
+  [`examples/multi-hop`](examples/multi-hop) shows how.
+
+The way of asking follows the query protocol of
+[MeMo](https://arxiv.org/abs/2605.15156), with passages where it has a trained model.
+
 ### An agent that remembers who it is
 
 An agent starts every request from its role, its rules and its tools. A **self**
