@@ -11,6 +11,8 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Added
 
+- Verified agent identity: an agent set to ask its owner every time never sends an unsigned request to its sites; the call fails with `AwaitingOwner` until the owner says yes.
+
 - `identity: { service, token }`: a verified agent identity whose key is held by an identity service. Requests to the
   agent's sites are signed there (Web Bot Auth), within its owner's delegation. Off unless passed.
   `identityFetch` is exported for use without an app.

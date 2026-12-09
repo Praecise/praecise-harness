@@ -40,3 +40,23 @@ describe("identityFetch", () => {
     expect(w.seen[0]!.signature).toBeNull();
   });
 });
+
+import { identityFetch as asking, AwaitingOwner } from "../src/identity.js";
+
+it("an agent that asks every time sends nothing until the owner says yes", async () => {
+  let yes = false;
+  const sent: string[] = [];
+  const base = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/self")) return Response.json({ agent: { sites: ["shop.example"], autonomy: "ask" } });
+    if (url.endsWith("/sign")) return yes ? Response.json({ headers: { signature: "s" } }) : Response.json({ error: "waiting_for_owner" }, { status: 202 });
+    sent.push(url);
+    return new Response("ok");
+  }) as typeof fetch;
+  const f = asking(base, { service: "https://agents.example", token: "pvt_x" });
+  await expect(f("https://shop.example/p")).rejects.toThrow(AwaitingOwner);
+  expect(sent).toEqual([]);
+  yes = true;
+  await f("https://shop.example/p");
+  expect(sent).toEqual(["https://shop.example/p"]);
+});

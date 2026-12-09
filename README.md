@@ -2613,7 +2613,8 @@ const app = await createApp(definition, {
 ```
 
 With `identity` the owner decides which sites, read or act, and until when, and can revoke at once. A request the
-service will not sign is still sent, unsigned (`onUnsigned` says why). Requests are signed when they leave through the
+service will not sign is still sent, unsigned (`onUnsigned` says why), except for an agent whose owner chose "ask me
+every time": its requests are not sent without the owner's yes (`AwaitingOwner`). Requests are signed when they leave through the
 app's fetch: code that calls the global `fetch` and pages loaded by the built-in browser are not signed.
 
 ## Config
