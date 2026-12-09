@@ -11,6 +11,18 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Added
 
+- Injection defence (`injection: true` in praecise.config.ts, written by `praecise new`; `PRAECISE_INJECTION=off|on`).
+  Untrusted tool results are shown as what a person would see, inside data markers, with hidden text, comments,
+  metadata and smuggled characters withheld. After untrusted content, spending, sending, commands, credentials and
+  writes need the owner's `policy` or a person's approval; commands only in a Silo sandbox without secrets; a payment
+  address read only from outside needs a person; URLs carrying secrets or encoded data are refused; answers that would
+  auto-load such images are sent back. `readUntrusted` (typed, schema-checked reading by a no-tools step),
+  `cleanImage`/`ffmpegCodec`, `siloEgress`/`narrowSilo`. Measured results and limits: docs/INJECTION-DEFENCE.md.
+  No defence fully prevents prompt injection; this reduces and contains it.
+- Tool outcomes passed to `afterTool` carry the tool's `trust`.
+- Signing after untrusted content sends `tainted: true` to the identity service; a request it holds for the owner
+  or refuses for carrying data is not sent unsigned.
+
 - Verified agent identity: an agent set to ask its owner every time never sends an unsigned request to its sites; the call fails with `AwaitingOwner` until the owner says yes.
 
 - `identity: { service, token }`: a verified agent identity whose key is held by an identity service. Requests to the

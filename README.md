@@ -2458,6 +2458,18 @@ the agent card, `asyncapi.json`) and `/ask` answer without it and show a caller
 who has not presented it only what is open; the server card, the AI catalog,
 `robots.txt` and `/health` are the same for everyone.
 
+## Instructions hidden in what agents read
+
+Pages, documents and other services' answers can carry instructions an agent should
+not follow: hidden text, invisible characters, comments, image payloads. No defence
+fully prevents this. With `injection: true` in `praecise.config.ts` (new apps have it)
+the harness shows a model only what a person would see on untrusted content, marked as
+data; after the agent has read such content, paying, sending, running commands, using
+credentials and writing need your standing `policy` or a person's yes; and addresses
+carrying secrets or encoded data are refused. `PRAECISE_INJECTION=off` turns it off.
+What each layer does, what was measured and what it does not cover:
+[docs/INJECTION-DEFENCE.md](docs/INJECTION-DEFENCE.md).
+
 ## What you are trusting
 
 A framework does not get to assume where it will run, so here is what this one assumes
