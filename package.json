@@ -50,16 +50,17 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "vendor:check": "node src/vendor/kernel/tools/vendor-kernel.mjs --check",
-    "build": "npm run clean && tsc -p tsconfig.build.json && node scripts/reference-node-types.mjs",
+    "vendor:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning src/vendor/kernel/tools/vendor-kernel.ts --check",
+    "build": "npm run clean && tsc -p tsconfig.build.json && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/reference-node-types.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "prepublishOnly": "npm run check && npm run build",
-    "verify:wires": "node scripts/verify-wires.mjs",
+    "verify:wires": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/verify-wires.ts",
+    "check:no-js": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-no-js.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "check": "npm run lint && npm run typecheck && npm run build && npm run test",
+    "check": "npm run lint && npm run check:no-js && npm run typecheck && npm run build && npm run test",
     "release:check": "npm run check && npm run build && npm pack --dry-run"
   },
   "keywords": [

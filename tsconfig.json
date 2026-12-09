@@ -53,6 +53,6 @@
     "outDir": "dist",
     "types": ["node"]
   },
-  "include": ["src/**/*", "tests/**/*"],
+  "include": ["src/**/*", "tests/**/*", "scripts/**/*"],
   "exclude": ["dist", "node_modules", ".praecise", ".tmp-ts-*"]
 }

@@ -31,10 +31,19 @@
  *   OK          a real endpoint accepted our request and we read its answer
  *
  * Usage:
- *   ANTHROPIC_API_KEY=... OPENAI_API_KEY=... node scripts/verify-wires.mjs
+ *   ANTHROPIC_API_KEY=... OPENAI_API_KEY=... node scripts/verify-wires.ts
  */
 
-import { adapterFor, knownWires } from "../dist/harness/wire/index.js";
+import type * as WireModule from "../src/harness/wire/index.ts";
+
+// Run against the build: the specifier is a variable so that typechecking does not need `dist` to exist.
+const wireModule = "../dist/harness/wire/index.js";
+const { adapterFor, knownWires } = (await import(wireModule)) as typeof WireModule;
+
+type Wire = ReturnType<typeof knownWires>[number];
+type Provider = { name: string; wire: string; credential: string; baseUrl: string; model: string; modelEnv: string };
+type Price = { in: number; out: number };
+type Outcome = Provider & { status: string; detail: string };
 
 /**
  * The providers this can check, and how each is reached.
@@ -44,7 +53,7 @@ import { adapterFor, knownWires } from "../dist/harness/wire/index.js";
  * reported as its own outcome rather than as a wire fault. A stale default id must not
  * look like a broken adapter.
  */
-const PROVIDERS = [
+const PROVIDERS: Provider[] = [
   {
     name: "anthropic",
     wire: "messages",
@@ -128,7 +137,7 @@ const PROVIDERS = [
  */
 const CAP_USD = Number(process.env.PRAECISE_VERIFY_CAP ?? 1);
 
-const PRICES = {
+const PRICES: Record<string, Price> = {
   anthropic: { in: 3, out: 15 },
   openai: { in: 2.5, out: 10 },
   // Gemini 3.7 Flash introductory rates, verified from Google's own model page.
@@ -138,23 +147,23 @@ const PRICES = {
   openrouter: { in: 2, out: 10 },
 };
 
-const priceOf = (name) => {
+const priceOf = (name: string): Price => {
   const key = Object.keys(PRICES).find((known) => name.startsWith(known));
-  if (key) return PRICES[key];
+  if (key) return PRICES[key] as Price;
   // Unlisted is expensive, never free.
   return Object.values(PRICES).reduce((worst, p) => (p.out > worst.out ? p : worst));
 };
 
-const costOf = (name, usage) => {
+const costOf = (name: string, usage: { inputTokens: number; outputTokens: number }): number => {
   const price = priceOf(name);
   return (usage.inputTokens / 1e6) * price.in + (usage.outputTokens / 1e6) * price.out;
 };
 
 /** Spent so far, per provider. */
-const spent = new Map();
+const spent = new Map<string, number>();
 
 /** Does this failure mean "no such model" rather than "the wire is wrong"? */
-const looksLikeUnknownModel = (message) =>
+const looksLikeUnknownModel = (message: string): boolean =>
   /model.*(not found|does not exist|is not available|invalid|unsupported)|no such model|404/i.test(message);
 
 /**
@@ -163,10 +172,10 @@ const looksLikeUnknownModel = (message) =>
  * Kept separate because reporting a typo'd key as a broken adapter is the one way this
  * script could do harm: it would send someone to rewrite a wire that was always correct.
  */
-const looksLikeAuth = (message) =>
+const looksLikeAuth = (message: string): boolean =>
   /401|403|unauthor|invalid.*(api.?key|credential|token)|authentication/i.test(message);
 
-const results = [];
+const results: Outcome[] = [];
 
 for (const provider of PROVIDERS) {
   const apiKey = process.env[provider.credential];
@@ -174,7 +183,7 @@ for (const provider of PROVIDERS) {
     results.push({ ...provider, status: "NO KEY", detail: `${provider.credential} is not set` });
     continue;
   }
-  if (!knownWires().includes(provider.wire)) {
+  if (!knownWires().includes(provider.wire as Wire)) {
     results.push({ ...provider, status: "WIRE", detail: `no adapter registered for "${provider.wire}"` });
     continue;
   }
@@ -193,7 +202,7 @@ for (const provider of PROVIDERS) {
 
   const started = Date.now();
   try {
-    const reply = await adapterFor(provider.wire)({
+    const reply = await adapterFor(provider.wire as Wire)({
       model: provider.model,
       baseUrl: provider.baseUrl,
       apiKey,
@@ -225,7 +234,7 @@ for (const provider of PROVIDERS) {
         `${Date.now() - started}ms · $${cost.toFixed(5)}`,
     });
   } catch (err) {
-    const message = String(err?.message ?? err);
+    const message = String((err as Error | undefined)?.message ?? err);
     const status = looksLikeAuth(message)
       ? "AUTH"
       : looksLikeUnknownModel(message)
@@ -244,7 +253,7 @@ for (const provider of PROVIDERS) {
 const width = Math.max(...results.map((r) => r.name.length));
 console.log("\n=== WIRES, AGAINST REAL ENDPOINTS ===\n");
 for (const r of results) {
-  const mark = { OK: "✓", "NO KEY": "·", AUTH: "·", CAPPED: "·", "BAD MODEL": "?", WIRE: "✗" }[r.status];
+  const mark = ({ OK: "✓", "NO KEY": "·", AUTH: "·", CAPPED: "·", "BAD MODEL": "?", WIRE: "✗" } as Record<string, string>)[r.status];
   console.log(`  ${mark} ${r.name.padEnd(width)}  ${r.status.padEnd(9)} ${r.detail}`);
 }
 

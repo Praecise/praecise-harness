@@ -255,7 +255,7 @@ Versions are the latest published as of 2026-11-13.
 
 - No request has been sent from the test suite to a live model endpoint, a live
   session, a files API or a batch API: those are covered by tests against the shapes
-  in the providers' documentation. `scripts/verify-wires.mjs` makes one real call per
+  in the providers' documentation. `scripts/verify-wires.ts` makes one real call per
   wire and is run by hand before a release.
 - Redis and Valkey, and the PostgreSQL 18 paths, are tested against scripted servers.
   The PostgreSQL tests that need a server run where one is reachable.
