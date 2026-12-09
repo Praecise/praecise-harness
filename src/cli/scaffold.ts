@@ -102,6 +102,19 @@ PRAECISE_API_KEY=
 `,
     },
     {
+      path: `praecise.config.${ext}`,
+      contents: `import { defineConfig } from "@praecise/harness";
+
+export default defineConfig({
+  // Defences against instructions hidden in what agents read from outside: web pages,
+  // documents, other services' tool results. Hidden text is withheld, and after reading
+  // such content, spending, sending, running commands or writing needs your policy or
+  // a yes. Set to false to turn off; options are in the harness docs (injection).
+  injection: true,
+});
+`,
+    },
+    {
       path: ".gitignore",
       contents: "node_modules\n.praecise\n.env\n",
     },

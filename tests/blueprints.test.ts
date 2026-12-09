@@ -262,10 +262,14 @@ describe("templates", () => {
           file.path,
           // The scaffold imports "@praecise/harness" by name, which a temp dir cannot
           // resolve, so it is pointed at the source for the test.
-          file.contents.replace(/from "@praecise\/harness"/g, `from "${FRAMEWORK}"`),
+          file.contents
+            .replace(/from "@praecise\/harness"/g, `from "${FRAMEWORK}"`)
+            // The scaffolded config is kept, with the test endpoint added to it.
+            .replace("defineConfig({", `defineConfig({ ${TEST_ENDPOINT},`),
         ]),
       );
-      const root = await project(files);
+      const root = await makeProject(files);
+      roots.push(root);
       const app = await App.load({ root, env: MODEL_ENV, fetch: stubModel([]).fetch });
       expect(app.problems).toEqual([]);
       expect(app.agentNames.length + app.workflowNames.length).toBeGreaterThan(0);

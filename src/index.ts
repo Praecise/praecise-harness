@@ -807,3 +807,28 @@ export type { PageTool, PageCall } from "./cloud/page-tools.js";
 export { followSchedules } from "./cloud/schedules.js";
 export { resumeInterrupted } from "./cloud/resume.js";
 export { platformOf } from "./cloud/platform.js";
+
+// Prompt-injection defence: separation, containment, exfiltration guard, quarantined reading.
+export {
+  actionKind,
+  cleanImage,
+  cleanUntrustedImage,
+  DATA_NOTE,
+  ffmpegCodec,
+  injectionAuthority,
+  injectionDefence,
+  injectionSetting,
+  InjectionLedger,
+  narrowSilo,
+  prepare as prepareUntrusted,
+  readUntrusted,
+  siloEgress,
+  type ActionKind,
+  type ImageCodec,
+  type InjectionOptions,
+  type InjectionReport,
+  type InjectionRule,
+  type ReadResult,
+  type SiloBinding,
+  type SiloLink,
+} from "./injection.js";

@@ -1,10 +1,19 @@
 {
- "kernel_commit": "784620f6d10da4108c942bf858478a6e7723be03",
+ "kernel_commit": "d8e62e862f63db4dd30723a215308cf8ab7df2fd",
  "note": "Written by the kernel tool tools/vendor-kernel.ts. Do not edit the vendored files by hand.",
  "files": {
   "kernel/LICENSE-APACHE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
   "kernel/LICENSE-MIT": "20e3738ae5e38bf790b3cf041450ebe18b1a0c041672eb65725ab1b9477b1c1d",
   "kernel/NOTICE": "1c23f69e01cbbb17c366c879e873f9af22e6af24acdd46d1b4669513ce72b6cf",
+  "kernel/injection/src/css.ts": "e19f534f99d0b1adaf26a7ec88ebb505c4ff55d6d382fb8be491c57f162eedb7",
+  "kernel/injection/src/detect.ts": "427420094bb6e9ccba84d38cf709b84d9eec519fbce795433631eb4eafb38404",
+  "kernel/injection/src/html.ts": "0ab26bcbce079d21e122cc88ed469a8199844d387ead6075bd2969cdcca318ae",
+  "kernel/injection/src/image.ts": "595071c27d81dab8e8262c189f16561fc68f625ad0d8241a355b0286dfff43ad",
+  "kernel/injection/src/index.ts": "acf0b8fdc5c95e207fefdddef37ba8769ac1aad52bff528436d202d90b6d2be5",
+  "kernel/injection/src/pdf.ts": "ed8fdc23cf18a2af68526ddfa616b511314349460cf43e3c592bd43b6ff15635",
+  "kernel/injection/src/png.ts": "135820ce861a8cf9a18163d6a5892369a0af0ce7b70d13f8081df981a9dd030a",
+  "kernel/injection/src/sanitise.ts": "8100ba2b3492fd232dde7c2e3f0008d5ce4c66e2e08bdc926156a8d493da4ba8",
+  "kernel/injection/src/unicode.ts": "9fc79a21ce826b8ccc1b604b47effb0bb2b09f7f910b6ebe976e336c2ddc162c",
   "kernel/tools/vendor-kernel.ts": "98307e60d2a68d000bec7cbea49985f6cf1235e854332547870489285b452a5e",
   "kernel/trusted-view/host/approval.ts": "f1815ff6ed48b7d6a539276fc71fcb795a1a6b1ff7af19c2040928e68961ae84",
   "kernel/trusted-view/host/view.ts": "3ccc6176d494fad38bf4fe0aeef4a24fabee435d9c7f90b606024c78134d14c5"

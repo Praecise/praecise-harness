@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { identityFetch } from "../src/identity.js";
 
 const SERVICE = "https://agents.example";
 
@@ -41,7 +40,7 @@ describe("identityFetch", () => {
   });
 });
 
-import { identityFetch as asking, AwaitingOwner } from "../src/identity.js";
+import { identityFetch, identityFetch as asking, AwaitingOwner } from "../src/identity.js";
 
 it("an agent that asks every time sends nothing until the owner says yes", async () => {
   let yes = false;

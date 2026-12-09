@@ -1427,6 +1427,8 @@ export interface ToolOutcome {
   attachments: number;
   /** Set when untrusted output had already been read in this conversation. */
   tainted?: boolean;
+  /** Whether this tool's output can steer later actions, as the tool declares (remote tools are "untrusted"). */
+  trust?: Trust;
 }
 
 /** An agent has answered without asking for a tool, and is about to stop. */
@@ -1869,6 +1871,12 @@ export interface PluginContext {
 export type CliPlugin = Plugin;
 
 export interface AppConfig {
+  /**
+   * Defences against prompt injection in what agents read from outside (see
+   * docs/INJECTION-DEFENCE.md): `true`, or options. `praecise new` writes `true`.
+   * PRAECISE_INJECTION=off turns it off, =on turns it on where this is not set.
+   */
+  injection?: boolean | import("./injection.js").InjectionOptions;
   /**
    * Packages that extend this app: commands under their own name, a piece of an app
    * merged under this one's folder, storage drivers, and a `setup` for registering

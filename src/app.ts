@@ -106,6 +106,7 @@ import {
 import { RunStore, type Run, type RunCipher, type RunTransition } from "./workflow/store.js";
 import { CursorFile, runIdFor, type Source } from "./sources.js";
 import { Gate } from "./gate.js";
+import { injectionDefence, injectionSetting } from "./injection.js";
 
 /**
  * How many events deep the work in hand is: one for a run an event started, two
@@ -592,6 +593,10 @@ export class App {
     options: AppOptions,
   ): Promise<App> {
     const env = options.env ?? process.env;
+    // Prompt-injection defence, as a plugin like any other: where the config turns it on
+    // (new apps are scaffolded with it on), or PRAECISE_INJECTION=on; =off always wins.
+    const injection = injectionSetting(project.config.injection, env.PRAECISE_INJECTION);
+    if (injection) project = { ...project, config: { ...project.config, plugins: [...(project.config.plugins ?? []), injectionDefence(injection)] } };
     // Signing sits under paying, so the request that answers 402 and the one retried
     // with the proof are each signed, with their own nonce.
     if (options.botAuth && options.identity) throw new Error("Pass `botAuth` (a key you hold) or `identity` (a key a service holds), not both.");

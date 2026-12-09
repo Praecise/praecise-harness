@@ -2346,6 +2346,7 @@ export class BuiltinHarness implements Harness {
           failed: outcome.failed,
           attachments: outcome.attachments?.length ?? 0,
           ...(args.taint.tainted ? { tainted: true } : {}),
+          trust: this.untrusted(real.name, args.locals) ? "untrusted" : "trusted",
         });
         if (shown.rejected !== undefined) {
           // What was withheld never enters the conversation, so it marks nothing after it.

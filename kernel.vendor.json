@@ -1,6 +1,7 @@
 {
   "dir": "src/vendor",
   "paths": [
-    "trusted-view/host"
+    "trusted-view/host",
+    "injection/src"
   ]
 }
