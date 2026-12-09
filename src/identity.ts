@@ -15,6 +15,8 @@
  * `AwaitingOwner` and nothing is sent. Ask again after the owner answers.
  */
 
+import { currentlyTainted } from "./taint.js";
+
 /** Nothing was sent: this agent asks its owner first, and there is no yes for this request. */
 export class AwaitingOwner extends Error {
   readonly why: string;
@@ -67,7 +69,10 @@ export function identityFetch(base: typeof fetch, identity: AgentIdentity): type
     const may = await standing();
     if (!covered(may.sites, url.host)) return undefined;
     const unsigned = (why: string): undefined => {
-      if (may.asks) throw new AwaitingOwner(url.href, why);
+      // Held for the owner (always so for an agent that asks; after untrusted content,
+      // for any agent the service guards) or refused for carrying data: not sent at all.
+      if (may.asks || why === "waiting_for_owner") throw new AwaitingOwner(url.href, why);
+      if (why === "carries_data") throw new Error(`not sent: the identity service refused ${url.host} because the address carries data`);
       identity.onUnsigned?.(url.href, why);
       return undefined;
     };
@@ -76,7 +81,8 @@ export function identityFetch(base: typeof fetch, identity: AgentIdentity): type
       const res = await base(`${origin}/sign`, {
         method: "POST",
         headers: { authorization, "content-type": "application/json" },
-        body: JSON.stringify({ url: url.href, method }),
+        // Following untrusted content: the service may hold an action for the owner.
+        body: JSON.stringify({ url: url.href, method, ...(currentlyTainted() ? { tainted: true } : {}) }),
         signal: AbortSignal.timeout(5000),
       });
       const body = (await res.json()) as { headers?: Record<string, string>; error?: string };

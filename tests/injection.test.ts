@@ -196,3 +196,29 @@ describe("end to end, with a scripted model that obeys the page", () => {
     expect(shown.toLowerCase()).not.toContain("deadbeef");
   });
 });
+
+describe("signing after untrusted content", () => {
+  it("tells the identity service, so it can hold an action for the owner", async () => {
+    const { identityFetch } = await import("../src/identity.js");
+    const { withTaint } = await import("../src/taint.js");
+    const bodies: unknown[] = [];
+    const base = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith("/self")) return Response.json({ agent: { sites: ["shop.example"], autonomy: "limits" } });
+      if (url.endsWith("/sign")) {
+        const body = JSON.parse(String(init?.body)) as { tainted?: boolean };
+        bodies.push(body);
+        return body.tainted ? Response.json({ error: "waiting_for_owner" }, { status: 202 }) : Response.json({ headers: { signature: "s" } });
+      }
+      return new Response("ok");
+    }) as typeof fetch;
+    const signed = identityFetch(base, { service: "https://agents.example", token: "t" });
+    await signed("https://shop.example/a", { method: "POST" });
+    // Held for the owner: the request is not sent unsigned.
+    await expect(withTaint(true, () => signed("https://shop.example/b", { method: "POST" }))).rejects.toThrow();
+    expect(bodies).toEqual([
+      { url: "https://shop.example/a", method: "POST" },
+      { url: "https://shop.example/b", method: "POST", tainted: true },
+    ]);
+  });
+});

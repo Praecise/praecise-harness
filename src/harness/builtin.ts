@@ -29,6 +29,7 @@
  */
 
 import { handleFor, renderSelf, signTicket, type AnswerSelf, type SelvesRuntime } from "./selves.js";
+import { withTaint } from "../taint.js";
 import { join } from "node:path";
 
 import type { AgentPlan, LocalTool, Rung } from "../compile/plan.js";
@@ -2321,7 +2322,7 @@ export class BuiltinHarness implements Harness {
         const played = args.tape?.play?.({ name: real.name, args: real.args });
         const outcome: { text: string; failed: boolean; attachments?: Attachment[]; views?: UiView[] } = played
           ? { text: played.text, failed: played.failed === true }
-          : await runTool(
+          : await withTaint(args.taint.tainted, () => runTool(
               real.name,
               real.args,
               clients,
@@ -2331,7 +2332,7 @@ export class BuiltinHarness implements Harness {
               args.trace,
               transcript,
               args,
-            );
+            ));
         args.tape?.record?.({ name: real.name, args: real.args }, { text: outcome.text, failed: outcome.failed });
         if (outcome.failed) args.broke.toolErrors++;
         args.report?.({ kind: "tool result", name: real.name, failed: outcome.failed });
