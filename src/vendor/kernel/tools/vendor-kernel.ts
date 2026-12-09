@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // The one way a repository takes kernel code: a pinned copy with a lock file.
 //
-//   node <kernel checkout>/tools/vendor-kernel.mjs <consumer root> [--verifier <dir with verifier.wasm, verifier.js, verifier.d.ts>]
-//   node <dir>/kernel/tools/vendor-kernel.mjs --check [<consumer root>]        (default: the working directory)
+//   node <kernel checkout>/tools/vendor-kernel.ts <consumer root> [--verifier <dir with verifier.wasm, verifier.js, verifier.d.ts>]
+//   node <dir>/kernel/tools/vendor-kernel.ts --check [<consumer root>]        (default: the working directory)
 //
 // The consumer names what it takes in kernel.vendor.json at its root:
 //
@@ -19,31 +19,31 @@ import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ALWAYS = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "tools/vendor-kernel.mjs"];
+const ALWAYS = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "tools/vendor-kernel.ts"];
 const VERIFIER_FILES = ["verifier.wasm", "verifier.js", "verifier.d.ts"];
 
-const sha256 = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
-function walk(dir) {
+const sha256 = (file: string): string => createHash("sha256").update(readFileSync(file)).digest("hex");
+function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).sort().flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 }
 /** The consumer manifest: where vendored files live and which kernel paths are taken. */
-export function manifest(root) {
-  const m = JSON.parse(readFileSync(join(root, "kernel.vendor.json"), "utf8"));
-  if (typeof m.dir !== "string" || !Array.isArray(m.paths) || m.paths.some((p) => typeof p !== "string")) throw new Error("kernel.vendor.json: { dir, paths[] } expected");
-  return { dir: join(root, m.dir), paths: [...new Set([...ALWAYS, ...m.paths])] };
+export function manifest(root: string): { dir: string; paths: string[] } {
+  const m = JSON.parse(readFileSync(join(root, "kernel.vendor.json"), "utf8")) as { dir?: unknown; paths?: unknown };
+  if (typeof m.dir !== "string" || !Array.isArray(m.paths) || m.paths.some((p: unknown) => typeof p !== "string")) throw new Error("kernel.vendor.json: { dir, paths[] } expected");
+  return { dir: join(root, m.dir), paths: [...new Set([...ALWAYS, ...(m.paths as string[])])] };
 }
 /** Every vendored file, as a path relative to the vendor directory with forward slashes, with its hash. */
-export function vendoredFiles(root = process.cwd()) {
+export function vendoredFiles(root: string = process.cwd()): Record<string, string> {
   const { dir } = manifest(root);
   const files = [...walk(join(dir, "kernel")), ...walk(join(dir, "verifier-core"))];
   return Object.fromEntries(files.map((f) => [relative(dir, f).split("\\").join("/"), sha256(f)]));
 }
 /** Differences between the lock and the files; empty when they agree. */
-export function checkLock(root = process.cwd()) {
-  const lock = JSON.parse(readFileSync(join(manifest(root).dir, "kernel.lock.json"), "utf8"));
+export function checkLock(root: string = process.cwd()): string[] {
+  const lock = JSON.parse(readFileSync(join(manifest(root).dir, "kernel.lock.json"), "utf8")) as { files: Record<string, string> };
   const now = vendoredFiles(root);
-  const problems = [];
+  const problems: string[] = [];
   for (const [f, h] of Object.entries(lock.files)) if (now[f] !== h) problems.push(now[f] === undefined ? `missing: ${f}` : `changed: ${f}`);
   for (const f of Object.keys(now)) if (lock.files[f] === undefined) problems.push(`not in the lock: ${f}`);
   return problems;
@@ -60,10 +60,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const kernel = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const root = args[0] && !args[0].startsWith("--") ? resolve(args[0]) : null;
   if (!root || !existsSync(join(root, "kernel.vendor.json")) || !existsSync(join(kernel, "spec", "SPEC.md"))) {
-    console.error("usage: node <kernel checkout>/tools/vendor-kernel.mjs <consumer root with kernel.vendor.json> [--verifier <dir>] | --check [<consumer root>]");
+    console.error("usage: node <kernel checkout>/tools/vendor-kernel.ts <consumer root with kernel.vendor.json> [--verifier <dir>] | --check [<consumer root>]");
     process.exit(2);
   }
-  const git = (...a) => spawnSync("git", ["-C", kernel, ...a], { encoding: "utf8" }).stdout.trim();
+  const git = (...a: string[]): string => spawnSync("git", ["-C", kernel, ...a], { encoding: "utf8" }).stdout.trim();
   if (git("status", "--porcelain", "--untracked-files=no") !== "") { console.error("the kernel checkout has uncommitted changes"); process.exit(1); }
   const { dir, paths } = manifest(root);
   rmSync(join(dir, "kernel"), { recursive: true, force: true });
@@ -80,10 +80,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const vi = args.indexOf("--verifier");
   if (vi >= 0) {
     mkdirSync(join(dir, "verifier-core"), { recursive: true });
-    for (const f of VERIFIER_FILES) cpSync(join(resolve(args[vi + 1]), f), join(dir, "verifier-core", f));
+    const vdir = args[vi + 1];
+    if (!vdir) { console.error("--verifier needs a directory"); process.exit(2); }
+    for (const f of VERIFIER_FILES) cpSync(join(resolve(vdir), f), join(dir, "verifier-core", f));
   }
   const files = vendoredFiles(root);
-  const lock = { kernel_commit: git("rev-parse", "HEAD"), note: "Written by the kernel tool tools/vendor-kernel.mjs. Do not edit the vendored files by hand.", files };
+  const lock = { kernel_commit: git("rev-parse", "HEAD"), note: "Written by the kernel tool tools/vendor-kernel.ts. Do not edit the vendored files by hand.", files };
   writeFileSync(join(dir, "kernel.lock.json"), JSON.stringify(lock, null, 1) + "\n");
   const v = files["verifier-core/verifier.wasm"];
   console.log(`vendored kernel ${lock.kernel_commit.slice(0, 12)}: ${Object.keys(files).length} files${v ? `, verifier ${v.slice(0, 12)}` : ""}`);
