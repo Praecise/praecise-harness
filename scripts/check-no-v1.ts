@@ -4,7 +4,8 @@
  *   `no-v1: alias`        an old /v1 path from the first release, kept answering;
  *   `no-v1: third-party`  a path another service defines (an OpenAI-compatible route, an
  *                         outside API we call).
- * Absolute URLs to hosts that are not Praecise's are outside services and pass. Comments pass.
+ * Absolute URLs to hosts that are not Praecise's are outside services and pass. Comments pass, and so does
+ * prose quoting a path inside a template literal (\`/v1/...\`); the code that serves the path is checked.
  * Usage: tsx scripts/check-no-v1.ts [dir ...]   (default: src)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -35,6 +36,8 @@ for (const file of roots.flatMap((r) => walk(r))) {
       let s = at;
       while (s > 0 && !/[\s"'`(,]/.test(line[s - 1]!)) s--;
       const token = line.slice(s, at + m[0].length);
+      // Prose inside a template literal (\`/v1/...\` in a generated guide) names a path; the code serving it is checked.
+      if (line[s - 1] === "`" && line[s - 2] === "\\") continue;
       if (token.includes("://") && !/praecise\./i.test(token)) continue;
       bad.push(`${file}:${i + 1}: ${t.slice(0, 140)}`);
     }
