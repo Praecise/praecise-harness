@@ -46,7 +46,9 @@ import {
   prepare,
   type Raster,
   encodePng,
+  sanitiseHtml,
 } from "./vendor/kernel/injection/src/index.js";
+import { checkPage, discover, type PageCheck } from "./page-integrity-format.js";
 
 export { cleanImage, DATA_NOTE, prepare, type ImageCodec } from "./vendor/kernel/injection/src/index.js";
 
@@ -79,6 +81,12 @@ export interface InjectionOptions {
   extract?: { schema: Record<string, unknown>; ask: (prompt: string) => Promise<string>; tools?: string[] };
   /** Called with what each untrusted result had removed, for logs. */
   onReport?: (report: InjectionReport) => void;
+  /**
+   * Check pages against the signed manifest a site may publish (Praecise Shield page integrity) before they are read.
+   * Only sites that publish one are checked; for the rest nothing changes. A page that differs from what the owner's
+   * scan saw is refused (or, with `refuse: false`, read with a warning).
+   */
+  integrity?: { publicKeyPem: string; fetchJson: (url: string) => Promise<unknown>; refuse?: boolean; now?: () => number };
 }
 
 export interface InjectionReport {
@@ -387,9 +395,19 @@ export function injectionDefence(options: InjectionOptions = {}): Plugin {
           return { result: `${DATA_NOTE}\nTyped data read from ${outcome.tool} (fields checked; text that read as instructions withheld):\n${JSON.stringify(read.value)}` };
         }
         const type = looksLikeMarkup(outcome.result) && /<[a-z]/i.test(outcome.result) ? "text/html" : "text/plain";
+        let note = "";
+        const url = typeof outcome.args.url === "string" ? outcome.args.url : undefined;
+        if (options.integrity && type === "text/html" && url) {
+          const c = await pageIntegrity(url, outcome.result, options.integrity);
+          if (c && !c.trust && c.verdict !== "not-listed" && (options.integrity.refuse ?? true)) {
+            options.onReport?.({ tool: outcome.tool, removed: {}, alerts: 1, method: `integrity:${c.verdict}` });
+            return { result: `${DATA_NOTE}\nThis page was not read: ${c.says} Its owner publishes a signed record of what their own scan saw, and this page does not match it.` };
+          }
+          if (c) note = c.trust ? `Page integrity: ${c.says} (scan ${c.scannedAt ?? ""}).\n` : `Page integrity: ${c.says}\n`;
+        }
         const prepared = prepare(outcome.result, type, outcome.tool);
         options.onReport?.({ tool: outcome.tool, removed: prepared.removed, alerts: prepared.alerts.length, method: prepared.method });
-        return { result: `${DATA_NOTE}\n${prepared.forModel}` };
+        return { result: `${DATA_NOTE}\n${note}${prepared.forModel}` };
       },
       beforeStop(stopping) {
         const bad = autoFetches(stopping.text).filter((url) => ledger.has(url) || exfilFault(url, { secrets: secrets() }));
@@ -412,3 +430,15 @@ export function injectionSetting(config: boolean | InjectionOptions | undefined,
 
 /** Clean an image read from outside before a model sees it. Formats other than PNG need a codec. */
 export { cleanImage as cleanUntrustedImage };
+
+/**
+ * Check one fetched page against its site's published integrity manifest. Answers null when the site publishes
+ * none (or it cannot be read): the check only helps where sites publish it.
+ */
+export async function pageIntegrity(url: string, html: string, o: { publicKeyPem: string; fetchJson: (url: string) => Promise<unknown>; now?: () => number }): Promise<PageCheck | null> {
+  let origin: string;
+  try { origin = new URL(url).origin; } catch { return null; }
+  const m = await discover(origin, o.fetchJson);
+  if (!m) return null;
+  return checkPage(m, o.publicKeyPem, url, sanitiseHtml(html).visible, o.now?.() ?? Date.now());
+}
