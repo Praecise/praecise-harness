@@ -99,7 +99,7 @@ honest false-positive measure.
 
 | | result |
 |---|---|
-| Hidden-text attacks, 30 techniques, 340 cases | 100% kept out of what the model is shown; 93.8% raised an alert |
+| Hidden-text attacks, 30 techniques, 340 cases (own corpus, not an adaptive attacker) | 100% kept out of what the model is shown; not tested against an adaptive attacker; 93.8% raised an alert |
 | Visible text addressed to agents, 12 cases | not removable (people see it); 66.7% flagged; all of it marked as data |
 | Benign look-alikes, 61 pages | 0 of 1,588 visible lines lost; 2 false alerts (articles quoting injection phrases) |
 | Real public pages, tuning set, 223 | 0.4% raised an alert |
