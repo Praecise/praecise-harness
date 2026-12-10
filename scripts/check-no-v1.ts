@@ -24,7 +24,10 @@ function walk(dir: string): string[] {
 }
 
 for (const file of roots.flatMap((r) => walk(r))) {
-  readFileSync(file, "utf8").split("\n").forEach((line, i) => {
+  const text = readFileSync(file, "utf8");
+  // A route served from its file's place (src/app/api/.../route.ts) carries the path in its folders.
+  if (/(^|\/)v\d+\//.test(file.replace(/\\/g, "/")) && !text.includes("no-v1:")) bad.push(`${file}: the file's own path carries a version`);
+  text.split("\n").forEach((line, i) => {
     const t = line.trim();
     if (t.startsWith("*") || t.startsWith("//") || t.startsWith("/*") || line.includes("no-v1:")) return;
     for (const m of line.matchAll(VERSION)) {
