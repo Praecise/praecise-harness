@@ -79,6 +79,16 @@ whose job is to run commands.
    channel); `ffmpegCodec()` handles formats other than PNG, and without a codec such an
    image is dropped. Faint lettering is flagged (this is not OCR).
 
+## Page integrity manifests
+
+A site may publish a signed manifest of what its owner's integrity scan saw (Praecise Shield page integrity; format: https://shield.praecise.com/guides/attestation.md). With
+
+```ts
+injectionDefence({ integrity: { publicKeyPem, fetchJson } })
+```
+
+every fetched page whose tool call carries `args.url` is checked against `/.well-known/praecise-integrity.json` of its origin. A page that differs from the signed scan (or whose manifest is stale or badly signed) is not read: the model is told it was refused. `refuse: false` reads it with a warning instead. Sites that publish no manifest, and pages the scan did not list, are read as before. `pageIntegrity(url, html, options)` does the same check on its own. This helps only where sites publish a manifest; nobody else publishes one yet.
+
 ## Measured
 
 ### Separation (kernel bench, synthetic corpus written with the detector)

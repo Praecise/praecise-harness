@@ -11,6 +11,9 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Added
 
+- Page integrity manifests: `injectionDefence({ integrity: { publicKeyPem, fetchJson } })` checks fetched pages
+  against the signed manifest a site may publish at `/.well-known/praecise-integrity.json` (Praecise Shield) and refuses
+  a page that differs from what its owner's scan saw. `pageIntegrity()`, `checkPage()`, `verifyManifest()`, `discover()`.
 - Injection defence (`injection: true` in praecise.config.ts, written by `praecise new`; `PRAECISE_INJECTION=off|on`).
   Untrusted tool results are shown as what a person would see, inside data markers, with hidden text, comments,
   metadata and smuggled characters withheld. After untrusted content, spending, sending, commands, credentials and
