@@ -3,7 +3,18 @@ import { describeApp } from "./describe.js";
 import { startTick } from "./schedules.js";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifyRequest } from "./signing.js";
 
-export const PLATFORM_PREFIX = "/platform/v1/";
+/** The signed routes' prefix. Praecise's own paths carry no version. */
+export const PLATFORM_PREFIX = "/platform/";
+/**
+ * The first release's prefix. It keeps answering exactly the same and is not removed: the console of
+ * that release, and anything else still calling it, keeps working. Its answers are marked deprecated.
+ */
+export const OLD_PLATFORM_PREFIX = "/platform/v1/"; // no-v1: alias
+/** When the /v1 paths were marked deprecated (RFC 9745): 28 Nov 2026. */
+export const DEPRECATED = "@1795824000";
+/** The path that stays for an old /platform/v1/ path, or undefined for any other path. */
+export const currentPlatformPath = (path: string): string | undefined =>
+  path.startsWith(OLD_PLATFORM_PREFIX) ? PLATFORM_PREFIX + path.slice(OLD_PLATFORM_PREFIX.length) : undefined;
 
 export interface PlatformRequest {
   method: string;
@@ -33,7 +44,7 @@ export async function handlePlatform(app: App, secret: string | undefined, req: 
   if (!secret) return { status: 404, body: { error: "not found" } };
   const ok = verifyRequest(secret, { timestamp: one(req.headers[TIMESTAMP_HEADER]), signature: one(req.headers[SIGNATURE_HEADER]), method: req.method, path: req.path, body: req.body, now: req.now });
   if (!ok) return { status: 401, body: { error: "the platform's signature did not verify" } };
-  const rest = req.path.slice(PLATFORM_PREFIX.length).split("/").map(decodeURIComponent);
+  const rest = (currentPlatformPath(req.path) ?? req.path).slice(PLATFORM_PREFIX.length).split("/").map(decodeURIComponent);
   let input: any = {};
   if (req.body) try { input = JSON.parse(req.body); } catch { return { status: 400, body: { error: "the body is not JSON" } }; }
   const [a, b, c] = rest;

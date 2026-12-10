@@ -58,9 +58,10 @@
     "prepublishOnly": "npm run check && npm run build",
     "verify:wires": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/verify-wires.ts",
     "check:no-js": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-no-js.ts",
+    "check:no-v1": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-no-v1.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
-    "check": "npm run lint && npm run check:no-js && npm run typecheck && npm run build && npm run test",
+    "check": "npm run lint && npm run check:no-js && npm run check:no-v1 && npm run typecheck && npm run build && npm run test",
     "release:check": "npm run check && npm run build && npm pack --dry-run"
   },
   "keywords": [

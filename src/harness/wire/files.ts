@@ -91,7 +91,7 @@ const messagesUploader: Uploader = async (attachment, endpoint, during) => {
   const form = new FormData();
   form.append("file", blobOf(attachment), named(attachment));
   form.append("expires_in_seconds", String(Math.min(Math.max(during.keep, 3_600), 7_776_000)));
-  const response = await send("messages", endpoint, `${endpoint.baseUrl.replace(/\/$/, "")}/v1/files`, {
+  const response = await send("messages", endpoint, `${endpoint.baseUrl.replace(/\/$/, "")}/v1/files`, { // no-v1: third-party (model provider wire)
     headers: { [endpoint.credentialHeader ?? "x-api-key"]: endpoint.apiKey, "anthropic-version": MESSAGES_VERSION },
     body: form,
   });
@@ -131,7 +131,7 @@ function storedFiles(wire: string, root: (baseUrl: string) => string, reads: (mi
 /** Where the `responses` surface keeps its siblings: beside it, under the version. */
 function responsesRoot(baseUrl: string): string {
   const root = baseUrl.replace(/\/+$/, "");
-  return /\/v\d[^/]*$/.test(root) ? root : `${root}/v1`;
+  return /\/v\d[^/]*$/.test(root) ? root : `${root}/v1`; // no-v1: third-party (model provider wire)
 }
 
 // ── contents and interactions ───────────────────────────────────────────────

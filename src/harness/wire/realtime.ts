@@ -73,7 +73,7 @@ export function realtimeUrl(request: Pick<SessionRequest, "baseUrl" | "url" | "m
   if (request.url) return request.url;
   const url = socketBase(request.baseUrl);
   const root = url.pathname.replace(/\/+$/, "");
-  url.pathname = `${/\/v\d[^/]*$/.test(root) ? root : `${root}/v1`}/realtime`;
+  url.pathname = `${/\/v\d[^/]*$/.test(root) ? root : `${root}/v1`}/realtime`; // no-v1: third-party (model provider wire)
   url.searchParams.set("model", request.model);
   return url.toString();
 }

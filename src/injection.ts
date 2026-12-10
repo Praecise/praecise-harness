@@ -271,7 +271,7 @@ export async function narrowSilo(link: SiloLink, allowHosts: string[]): Promise<
       /* unparseable: shut */
     }
     const ok = allowHosts.some((a) => (a.startsWith(".") ? host.endsWith(a) || host === a.slice(1) : host === a));
-    const res = await f(`${link.endpoint.replace(/\/$/, "")}/v1/silo/policy`, {
+    const res = await f(`${link.endpoint.replace(/\/$/, "")}/v1/silo/policy`, { // no-v1: third-party (Silo sandbox API)
       method: "POST",
       headers: { "content-type": "application/json", ...link.headers },
       body: JSON.stringify({ id: link.id, binding: b.name, allow: ok ? ["GET /*"] : [] }),

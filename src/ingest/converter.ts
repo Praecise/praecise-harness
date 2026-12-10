@@ -44,7 +44,7 @@ function overMcp(url: string, apiKey: string | undefined, fetchImpl: typeof fetc
 /** The hosted service: one key, every format. */
 function overCloud(url: string, apiKey: string, fetchImpl: typeof fetch): Converter {
   return async ({ bytes, path, ext }: ConvertRequest): Promise<Converted> => {
-    const response = await fetchImpl(`${url.replace(/\/$/, "")}/v1/ingest`, {
+    const response = await fetchImpl(`${url.replace(/\/$/, "")}/ingest`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${apiKey}`,

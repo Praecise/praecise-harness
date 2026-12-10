@@ -281,7 +281,7 @@ export const messagesWire: ChatAdapter = async (request: ChatRequest): Promise<C
   const { response, clock } = await post(
     "messages",
     request,
-    `${request.baseUrl.replace(/\/$/, "")}/v1/messages`,
+    `${request.baseUrl.replace(/\/$/, "")}/v1/messages`, // no-v1: third-party (model provider wire)
     {
       // Fixed by the wire format itself, the way `content-type` is — unless the provider
       // named a header of its own, which is a gateway speaking this shape while

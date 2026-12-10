@@ -300,7 +300,7 @@ export function scriptedEndpoint(replies: EndpointReply[]): ScriptedEndpoint {
     const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
     calls.push({ model: String(body.model), body });
 
-    if (!url.includes("/v1/messages")) {
+    if (!url.includes("/v1/messages")) { // no-v1: third-party (model provider wire)
       return new Response("not found", { status: 404 });
     }
 

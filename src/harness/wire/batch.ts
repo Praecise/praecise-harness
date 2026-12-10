@@ -169,7 +169,7 @@ const withoutContentType = (headers: Record<string, string>): Record<string, str
  * and is not where the app's endpoint happens to be mounted.
  */
 function storedBatch(wire: string, suffix: string): BatchDriver {
-  const path = `/v1${suffix}`;
+  const path = `/v1${suffix}`; // no-v1: third-party (model provider wire)
   interface Handle {
     root: string;
     id: string;

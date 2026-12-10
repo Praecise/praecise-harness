@@ -91,7 +91,7 @@ export interface DecideRequest extends Endpoint {
 /** Where this surface lives, given whatever base URL an app configured. A base naming a version is used as it stands. */
 export function urlFor(baseUrl: string): string {
   const root = baseUrl.replace(/\/+$/, "");
-  return /\/v\d[^/]*$/.test(root) ? `${root}/systemone` : `${root}/v1/systemone`;
+  return /\/v\d[^/]*$/.test(root) ? `${root}/systemone` : `${root}/v1/systemone`; // no-v1: third-party (model provider wire)
 }
 
 /** A question as the endpoint takes it. Options become the `criteria` object the protocol names. */

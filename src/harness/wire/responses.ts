@@ -197,7 +197,7 @@ function parseArgs(raw: string | undefined): Record<string, unknown> {
  */
 export function urlFor(baseUrl: string): string {
   const root = baseUrl.replace(/\/+$/, "");
-  return /\/v\d[^/]*$/.test(root) ? `${root}/responses` : `${root}/v1/responses`;
+  return /\/v\d[^/]*$/.test(root) ? `${root}/responses` : `${root}/v1/responses`; // no-v1: third-party (model provider wire)
 }
 
 export function responsesWire(options: { systemAs?: SystemAs; reasoning?: boolean } = {}): ChatAdapter {

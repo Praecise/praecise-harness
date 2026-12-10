@@ -2917,7 +2917,8 @@ waiting for a person or an event stays waiting. A run stopped inside a side effe
 held, not repeated: it is listed for a person to resolve (`resumeInterrupted(app)`
 returns what it continued and what it held).
 
-**The project page.** The console reads the app through routes under `/platform/v1/`,
+**The project page.** The console reads the app through routes under `/platform/` (the first release's
+`/platform/v1/` answers the same, marked `Deprecation` with a `Link` to the new path, and is logged),
 each signed with the project's secret (a timestamp and an HMAC of the method, path and
 body, good for five minutes) and a 404 where no secret is set: `describe` (agents,
 workflows, tools, skills and stores, by name), `runs`, `runs/<id>` (with its journal),

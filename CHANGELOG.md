@@ -9,6 +9,14 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+### Changed
+
+- Praecise's own paths carry no version: the console's signed routes are now under `/platform/` (`describe`, `runs`,
+  `spend`, `traces`, `clock/<workflow>`). The first release's `/platform/v1/` keeps answering exactly the same and is not
+  removed; its answers carry `Deprecation: @1795824000` and a `Link` to the path that stays, and each call is logged.
+  The hosted converter is asked at `/ingest` (the service was never published at `/v1/ingest`).
+  `npm run check` runs `scripts/check-no-v1.ts`: a new own path carrying a version fails it.
+
 ### Added
 
 - Page integrity manifests: `injectionDefence({ integrity: { publicKeyPem, fetchJson } })` checks fetched pages

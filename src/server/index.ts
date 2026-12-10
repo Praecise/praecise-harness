@@ -50,7 +50,7 @@ import {
 } from "./discovery.js";
 import { chat, dashboard, notFound, tracesPage, workflowPage } from "./ui.js";
 import { TraceLog } from "./traces.js";
-import { handlePlatform, PLATFORM_PREFIX } from "../cloud/routes.js";
+import { currentPlatformPath, DEPRECATED, handlePlatform, PLATFORM_PREFIX } from "../cloud/routes.js";
 import { platformOf } from "../cloud/platform.js";
 import { InstanceHost } from "../cloud/instance-routes.js";
 import { resumeInterrupted } from "../cloud/resume.js";
@@ -712,6 +712,14 @@ export async function serve(options: ServeOptions = {}): Promise<DevServer> {
     // Praecise Cloud's own calls: each signed with the project's secret, so no bearer token
     // is asked for. Without PRAECISE_PLATFORM_SECRET every one of them is a 404.
     if (path.startsWith(PLATFORM_PREFIX)) {
+      // The first release's /platform/v1/ answers the same, marked deprecated, and each call is
+      // logged so the callers still on it can be found.
+      const now = currentPlatformPath(path);
+      if (now) {
+        res.setHeader("deprecation", DEPRECATED);
+        res.setHeader("link", `<${now}>; rel="successor-version"`);
+        console.warn(`old /v1 path: ${method} ${path} (now ${now})`);
+      }
       const chunks: Buffer[] = [];
       let size = 0;
       for await (const chunk of req) {

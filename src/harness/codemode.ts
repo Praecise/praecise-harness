@@ -282,7 +282,7 @@ export class SiloExecutor implements ToolSource {
   remember(): void {}
 
   private async create(): Promise<string> {
-    const r = await this.post("/v1/silo/create", { ttl_s: this.ttl, label: "praecise code mode", bindings: this.bindings });
+    const r = await this.post("/v1/silo/create", { ttl_s: this.ttl, label: "praecise code mode", bindings: this.bindings }); // no-v1: third-party (Silo sandbox API)
     if (r.status !== 200 || typeof r.json.id !== "string") {
       throw new Error(`the silo did not start: ${String(r.json.error ?? r.status)}`);
     }
@@ -294,7 +294,7 @@ export class SiloExecutor implements ToolSource {
     if (!code.trim()) throw new Error("code is required");
     for (let attempt = 0; attempt < 2; attempt++) {
       this.id ??= await this.create();
-      const r = await this.post("/v1/silo/run", { id: this.id, code, language: this.language });
+      const r = await this.post("/v1/silo/run", { id: this.id, code, language: this.language }); // no-v1: third-party (Silo sandbox API)
       if (r.status === 404 && attempt === 0) {
         // Its term ended: start a fresh one and run the program once more.
         this.id = undefined;
@@ -309,7 +309,7 @@ export class SiloExecutor implements ToolSource {
   close(): void {
     const id = this.id;
     this.id = undefined;
-    if (id) void this.post("/v1/silo/delete", { id }).catch(() => undefined);
+    if (id) void this.post("/v1/silo/delete", { id }).catch(() => undefined); // no-v1: third-party (Silo sandbox API)
   }
 }
 

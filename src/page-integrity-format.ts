@@ -118,7 +118,7 @@ export async function discover(origin: string, get: (url: string) => Promise<unk
   try {
     const first = await get(new URL(WELL_KNOWN, origin).href);
     const ptr = (first as { manifest?: unknown })?.manifest;
-    const m = typeof ptr === "string" && /^https:\/\//.test(ptr) ? await get(ptr) : first;
+    const m = typeof ptr === "string" && ptr.startsWith("https://") ? await get(ptr) : first;
     return wellFormed(m) ? m : null;
   } catch { return null; }
 }

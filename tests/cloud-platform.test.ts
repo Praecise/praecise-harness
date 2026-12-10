@@ -59,12 +59,12 @@ function signed(method: string, path: string, body: unknown = undefined, secret 
 describe("signing", () => {
   it("accepts its own signature and refuses another secret, another body, another path and an old timestamp", () => {
     const ts = String(Math.floor(NOW / 1000));
-    const sig = signRequest(SECRET, ts, "POST", "/platform/v1/clock/x", "{}");
-    const base = { timestamp: ts, signature: sig, method: "POST", path: "/platform/v1/clock/x", body: "{}", now: NOW };
+    const sig = signRequest(SECRET, ts, "POST", "/platform/clock/x", "{}");
+    const base = { timestamp: ts, signature: sig, method: "POST", path: "/platform/clock/x", body: "{}", now: NOW };
     expect(verifyRequest(SECRET, base)).toBe(true);
     expect(verifyRequest("other", base)).toBe(false);
     expect(verifyRequest(SECRET, { ...base, body: "{ }" })).toBe(false);
-    expect(verifyRequest(SECRET, { ...base, path: "/platform/v1/clock/y" })).toBe(false);
+    expect(verifyRequest(SECRET, { ...base, path: "/platform/clock/y" })).toBe(false);
     expect(verifyRequest(SECRET, { ...base, now: NOW + 301_000 })).toBe(false);
     expect(verifyRequest(SECRET, { ...base, signature: undefined })).toBe(false);
   });
@@ -181,6 +181,15 @@ describe("work that outlives a release", () => {
       expect(ok.status).toBe(200);
       expect((await ok.json() as { name: string }).name).toBe("shop");
       expect((await fetch(`${server.url}${path}`)).status).toBe(401);
+      expect(ok.headers.get("deprecation")).toBeNull();
+      // The first release's /platform/v1/ answers the same, marked deprecated, and is not removed.
+      const old = "/platform/v1/describe";
+      const was = await fetch(`${server.url}${old}`, { headers: { [TIMESTAMP_HEADER]: ts, [SIGNATURE_HEADER]: signRequest(SECRET, ts, "GET", old, "") } });
+      expect(was.status).toBe(200);
+      expect((await was.json() as { name: string }).name).toBe("shop");
+      expect(was.headers.get("deprecation")).toBe("@1795824000");
+      expect(was.headers.get("link")).toBe(`<${path}>; rel="successor-version"`);
+      expect((await fetch(`${server.url}${old}`)).status).toBe(401);
     } finally { delete process.env.PRAECISE_PLATFORM; delete process.env.PRAECISE_PLATFORM_SECRET; }
   });
 });

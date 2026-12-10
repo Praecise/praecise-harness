@@ -54,7 +54,7 @@ import type { Answer, Attachment, Message, Progress } from "../harness/types.js"
 import { safeMessage } from "../redact.js";
 
 /** Where the ingress is served. The path every Responses client appends to its base URL. */
-export const RESPONSES_PATH = "/v1/responses";
+export const RESPONSES_PATH = "/v1/responses"; // no-v1: third-party (OpenAI-compatible Responses route)
 
 /** The standard error envelope: `{ error: { message, type, param, code } }`. */
 export interface ResponsesError {

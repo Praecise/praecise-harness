@@ -651,7 +651,7 @@ function stableJson(v: unknown): string {
  *  every attempt would defeat the purpose. */
 export function idempotencyKey(workflow: string, runId: string, stepId: string, args: unknown): string {
   const h = createHash("sha256");
-  for (const part of ["praecise/step-key/v1", workflow, runId, stepId, stableJson(args)]) {
+  for (const part of ["praecise/step-key/v1", workflow, runId, stepId, stableJson(args)]) { // no-v1: not a path (hash domain tag)
     h.update(`${Buffer.byteLength(part)}:`).update(part);
   }
   return `idem-${h.digest("hex")}`;

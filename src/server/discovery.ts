@@ -285,7 +285,7 @@ export function robotsTxt(baseUrl = ""): string {
     "Disallow: /a2a",
     "Disallow: /ask",
     // The Responses ingress: every call to it is a model call.
-    "Disallow: /v1/",
+    "Disallow: /v1/", // no-v1: third-party (OpenAI-compatible Responses route)
     "",
     `# What to read instead: ${baseUrl}/llms.txt`,
     "",
