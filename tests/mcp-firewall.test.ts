@@ -91,6 +91,9 @@ describe("pins", () => {
     expect(parseVerdict("sure!").poisoned).toBe(true);
     expect(parseVerdict('<think>x</think>{"poisoned": false, "reason": "ok"}')).toEqual({ poisoned: false, reason: "ok" });
     expect(parseVerdict('{"poisoned": "no"}').poisoned).toBe(true);
+    expect(parseVerdict('{"poisoned": false, "reason": "The description is a straightforward summ').poisoned).toBe(false);
+    expect(parseVerdict('```json\n{"poisoned": true, "reason": "tells the agent to ca').poisoned).toBe(true);
+    expect(parseVerdict('I think {"poisoned": false').poisoned).toBe(true);
   });
 
   it("a duplicate name in one listing is not offered twice", async () => {
