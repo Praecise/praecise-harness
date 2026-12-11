@@ -835,3 +835,4 @@ export {
 } from "./injection.js";
 // Page integrity: the signed manifest a site may publish of what its owner's scan saw (Praecise Shield).
 export { canonicalText, checkPage, discover, manifestBody, verifyManifest, WELL_KNOWN as INTEGRITY_WELL_KNOWN, type IntegrityManifest, type PageAttestation, type PageCheck } from "./page-integrity-format.js";
+export * as approvalIntegrity from "./approval-integrity/index.js";
