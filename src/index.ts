@@ -835,3 +835,19 @@ export {
 } from "./injection.js";
 // Page integrity: the signed manifest a site may publish of what its owner's scan saw (Praecise Shield).
 export { canonicalText, checkPage, discover, manifestBody, verifyManifest, WELL_KNOWN as INTEGRITY_WELL_KNOWN, type IntegrityManifest, type PageAttestation, type PageCheck } from "./page-integrity-format.js";
+
+// MCP firewall: pinned and signed tool definitions, a model classifier for poisoned descriptions, per-tool limits.
+export {
+  canonicalJson as toolCanonicalJson,
+  classifierMessage,
+  manifestFor,
+  McpFirewall,
+  MemoryPins,
+  openAiToolClassifier,
+  parseVerdict,
+  signManifest,
+  TOOL_POISON_PROMPT,
+  toolDigest,
+  verifyToolManifest,
+} from "./mcp-firewall.js";
+export type { ClassifierInput, FirewallOptions, Hold, HoldReason, ManifestCheck, OpenAiClassifierOptions, PinStore, PoisonVerdict, Screened, ToolClassifier, ToolDefinition, ToolLimit, ToolManifest } from "./mcp-firewall.js";
