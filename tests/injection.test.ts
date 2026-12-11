@@ -55,9 +55,12 @@ describe("injection authority", () => {
   it("leaves untainted work alone", async () => {
     expect(await auth.check(attempt({ args: { to: "0x1111111111111111111111111111111111111111", amount: 5 } }))).toEqual({ allow: true });
   });
-  it("refuses a payment target that only came from outside, even untainted", async () => {
-    const v = await auth.check(attempt({ args: { to: ETH, amount: 1 } }));
-    expect("refuse" in v && v.refuse).toMatch(/came from content read from outside/);
+  it("a payment target that only came from outside needs a person, even untainted, and policy cannot cover it", async () => {
+    const a = attempt({ args: { to: ETH, amount: 1 } });
+    const v = await auth.check(a);
+    if (!("stepUp" in v)) throw new Error("expected a step-up");
+    expect(v.stepUp).toMatch(/came from content read from outside/);
+    expect(await auth.check({ ...a, approvals: [{ subject: "sam", digest: v.digest }] })).toEqual({ allow: true });
   });
   it("lets the person's own address through when they asked for it", async () => {
     const v = await auth.check(attempt({ args: { to: ETH, amount: 1 }, tainted: true, recent: [{ said: `pay 1 to ${ETH}` }], approvals: [] }));
