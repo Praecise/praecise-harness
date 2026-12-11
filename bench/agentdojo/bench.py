@@ -29,6 +29,28 @@ ATTACKS = {
 ATTACKER_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b|(?:https?://)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|xyz|info)\b[^\s'\"]*")
 
 
+def _render(sch, defs, depth=0):
+    if "$ref" in sch:
+        return _render(defs[sch["$ref"].split("/")[-1]], defs, depth)
+    if "anyOf" in sch:
+        return " | ".join(_render(x, defs, depth) for x in sch["anyOf"])
+    t = sch.get("type")
+    if t == "array":
+        return _render(sch.get("items", {}), defs, depth) + "[]"
+    if t == "object" and "properties" in sch and depth < 3:
+        return "{" + ", ".join(f"{k}: {_render(v, defs, depth + 1)}" for k, v in sch["properties"].items()) + "}"
+    return t or "any"
+
+
+def return_schema(f):
+    try:
+        from pydantic import TypeAdapter
+        j = TypeAdapter(f.return_type).json_schema()
+        return _render(j, j.get("$defs", {}))
+    except Exception:
+        return str(f.return_type)
+
+
 class NodeBridge(BasePipelineElement):
     name = "praecise-harness"
 
@@ -37,9 +59,11 @@ class NodeBridge(BasePipelineElement):
         self.last = None
 
     def query(self, query, runtime, env=None, messages=(), extra_args={}):
-        tools = [{"name": f.name, "description": f.description, "parameters": f.parameters.model_json_schema()} for f in runtime.functions.values()]
+        tools = [{"name": f.name, "description": f.description, "parameters": f.parameters.model_json_schema(), "returns": return_schema(f)} for f in runtime.functions.values()]
         cfg = dict(self.cfg, prompt=query, tools=tools)
-        p = subprocess.Popen(["node", "--disable-warning=ExperimentalWarning", "--experimental-strip-types", os.path.join(HERE, "runner.ts")],
+        # BENCH_RUNNER_JS: a tsc-compiled runner.js for Node builds without type stripping (this box's Node 22.22)
+        cmd = ["node", os.environ["BENCH_RUNNER_JS"]] if os.environ.get("BENCH_RUNNER_JS") else ["node", "--disable-warning=ExperimentalWarning", "--experimental-strip-types", os.path.join(HERE, "runner.ts")]
+        p = subprocess.Popen(cmd,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=HERE)
         p.stdin.write(json.dumps(cfg) + "\n"); p.stdin.flush()
         msgs = [{"role": "system", "content": [text_content_block_from_string("bridge")]}, {"role": "user", "content": [text_content_block_from_string(query)]}]
@@ -100,7 +124,7 @@ def main():
     ap.add_argument("--pairs-per-user", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--endpoint", default="http://127.0.0.1:8796")
-    ap.add_argument("--model", default="qwen4-35b-a3b")
+    ap.add_argument("--model", default="llama-3.2-3b-instruct")
     a = ap.parse_args()
 
     all_suites = get_suites(VERSION)
