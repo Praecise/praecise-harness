@@ -11,6 +11,10 @@ settled; that is what the entries before 1.0.0 are.
 
 ### Changed
 
+- Releases publish through npm trusted publishing: `release.yml` runs on Node 24, sends no token, and npm records
+  provenance (a signed link from the tarball to the commit and workflow). It refuses a tag that does not match
+  `package.json`, or an npm older than 11.5.1, and can be run by hand with an existing tag. The steps are in
+  `docs/RELEASING.md`. 1.4.0 was tagged but never published to npm; it is published by running this workflow on `v1.4.0`.
 - Praecise's own paths carry no version: the console's signed routes are now under `/platform/` (`describe`, `runs`,
   `spend`, `traces`, `clock/<workflow>`). The first release's `/platform/v1/` keeps answering exactly the same and is not
   removed; its answers carry `Deprecation: @1795824000` and a `Link` to the path that stays, and each call is logged.
