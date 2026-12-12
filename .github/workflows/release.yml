@@ -5,11 +5,22 @@
 # configured by hand, and npm provenance — a signed link from the tarball to the commit
 # and workflow that produced it, so "did this come from that repo" is verifiable rather
 # than trusted.
+#
+# Authentication is npm trusted publishing (OIDC): the package's trusted-publisher setting
+# on npmjs.com names this repository and this file, so no token is stored or sent. Provenance
+# is generated automatically, and npm needs 11.5.1 or newer, which Node 24 ships. See
+# docs/RELEASING.md. A release is a pushed tag `v<version>`; an existing tag that was never
+# published can be run by hand with the `tag` input.
 name: release
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing tag to publish, for example v1.4.0"
+        required: true
 
 permissions:
   contents: read
@@ -21,10 +32,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+
+      # The tag, the package version and the tool that publishes must agree before anything is built.
+      - name: the tag is this package's version, and npm is new enough for trusted publishing
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          test "v$VERSION" = "$TAG" || { echo "tag $TAG does not match package.json version $VERSION"; exit 1; }
+          npm --version
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error("npm "+process.argv[1]+" is older than 11.5.1, which trusted publishing needs"); process.exit(1); }' "$(npm --version)"
 
       - run: npm ci --ignore-scripts
       - run: npm run check
@@ -46,6 +69,5 @@ jobs:
             console.log("consumer surface ok:", Object.keys(p).length, "exports");
           ' --input-type=module
 
+      # No token: npm exchanges this run's OIDC identity for a publish right, and records provenance.
       - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
