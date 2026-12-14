@@ -40,7 +40,7 @@ export interface RunEvent {
    * produced" and "this value was decided by a human afterwards" are different facts, and
    * anything reading the journal to judge what the workflow did needs to tell them apart.
    */
-  kind: "done" | "waiting" | "failed" | "skipped" | "planned" | "judged" | "patched" | "cancelled";
+  kind: "done" | "waiting" | "failed" | "skipped" | "planned" | "judged" | "patched" | "cancelled" | "abstained";
   detail?: string;
 }
 
@@ -94,6 +94,12 @@ export interface Run {
    * cannot answer two waits.
    */
   signals?: { step: string; source: string; id: string; at: number }[];
+  /**
+   * What a reviewer was shown at each `<step>:review` gate: the option the endpoint leaned
+   * to and its digest. An approval releases only that; a decision that differs when the run
+   * continues is put to review again.
+   */
+  reviews?: Record<string, { leaning: string; digest?: string; at: number }>;
   /** When each `wait` step that has a timeout runs out, set the first time the run stops there. */
   deadlines?: Record<string, number>;
   /** Set when the run was cancelled: when, and what whoever cancelled it said. */

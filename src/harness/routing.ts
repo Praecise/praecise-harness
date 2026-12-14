@@ -711,6 +711,46 @@ export interface Decision {
   changed?: number;
   /** Rung the answer that stands came from. */
   settled: number;
+  /**
+   * Tokens spent deciding on this request: the samples, the judge and the second answers,
+   * beside the answer that stands. With the verdict it says what a check cost and whether
+   * it fixed anything. Absent on rows written before it was recorded.
+   */
+  checkTokens?: number;
+}
+
+/** What an agent's checks cost and what they bought, over the decisions given. */
+export interface CheckYield {
+  /** Requests that paid for a check: verified, deepened or sent up. */
+  checked: number;
+  /** Of those that climbed: fixed something demonstrably broken, bought nothing, or could not be told. */
+  justified: number;
+  wasted: number;
+  unproven: number;
+  /** Tokens spent deciding, over the rows that recorded it. */
+  tokens: number;
+  /** Tokens spent per fix. Undefined until something was fixed: no fixes is not a price of zero. */
+  tokensPerFix?: number;
+}
+
+/**
+ * What checking cost and whether it fixed an error.
+ *
+ * A fix is counted only where `verdictOf` can show one: an answer that was demonstrably
+ * broken and is not any more. An answer that merely changed, or two models that agreed,
+ * is not counted as a success here, so this is a floor on what the checks bought.
+ */
+export function yieldOf(decisions: Decision[]): CheckYield {
+  const out: CheckYield = { checked: 0, justified: 0, wasted: 0, unproven: 0, tokens: 0 };
+  for (const d of decisions) {
+    if (!(d.verified || d.climbed || d.deepened)) continue;
+    out.checked++;
+    out.tokens += d.checkTokens ?? 0;
+    if (!d.climbed) continue;
+    out[verdictOf(d)]++;
+  }
+  if (out.justified > 0) out.tokensPerFix = out.tokens / out.justified;
+  return out;
 }
 
 /**
@@ -801,6 +841,33 @@ export class Ledger {
     const settled = tally.justified + tally.wasted;
     if (settled < ENOUGH) return 0;
     return (tally.justified - tally.wasted) / settled;
+  }
+
+  /** The decisions recorded for an agent, oldest first: the tail of the file, as the tally reads it. */
+  async recent(agent: string): Promise<Decision[]> {
+    const path = this.path(agent);
+    const out: Decision[] = [];
+    let handle;
+    try {
+      const { size } = await stat(path);
+      handle = await open(path, "r");
+      const start = Math.max(0, size - TAIL_BYTES);
+      const buffer = Buffer.alloc(size - start);
+      await handle.read(buffer, 0, buffer.length, start);
+      for (const line of buffer.toString("utf8").split("\n").slice(start > 0 ? 1 : 0)) {
+        if (!line.trim()) continue;
+        try {
+          out.push(JSON.parse(line) as Decision);
+        } catch {
+          // A truncated write is one row.
+        }
+      }
+    } catch {
+      // Nothing recorded yet.
+    } finally {
+      await handle?.close();
+    }
+    return out;
   }
 
   async record(decision: Decision): Promise<void> {

@@ -45,14 +45,27 @@ export interface NoulQuestion {
 
 export type DecideQuestion = ChoiceQuestion | ScoreQuestion | NoulQuestion;
 
-export interface ChoiceAnswer {
+/**
+ * What an endpoint may say about its own answer, beside the answer. All optional: an
+ * endpoint that says none of it is read exactly as before.
+ */
+export interface DecideSignals {
+  /** The endpoint judged its own answer too unsure to act on (wire `abstain`). */
+  abstain?: boolean;
+  /** How likely its top option was, 0 to 1 (wire `top_probability`). */
+  topProbability?: number;
+  /** A digest binding the answer to the weights, state, question and probabilities (wire `decision_digest`). */
+  digest?: string;
+}
+
+export interface ChoiceAnswer extends DecideSignals {
   type: "choice";
   choice: string;
   confidence: number;
   probabilities: Record<string, number>;
 }
 
-export interface ScoreAnswer {
+export interface ScoreAnswer extends DecideSignals {
   type: "score";
   score: number;
   confidence: number;
@@ -60,7 +73,7 @@ export interface ScoreAnswer {
   legend?: Record<string, string>;
 }
 
-export interface NoulAnswer {
+export interface NoulAnswer extends DecideSignals {
   type: "noul";
   /** The probability the answer is yes, 0 to 1. */
   noul: number;
@@ -71,6 +84,8 @@ export type DecideAnswer = ChoiceAnswer | ScoreAnswer | NoulAnswer;
 export interface DecideUsage {
   inputTokens: number;
   outputTokens: number;
+  /** Input tokens the endpoint says it did not process again, where it says (wire `reused_tokens`). */
+  reusedTokens?: number;
 }
 
 export interface Decided {
@@ -121,6 +136,16 @@ function numbers(value: unknown): Record<string, number> {
   return out;
 }
 
+/** What the endpoint said about its own answer. A field of the wrong type is left out, never guessed. */
+function signalsOf(answer: Record<string, unknown>): DecideSignals {
+  const top = num(answer.top_probability);
+  return {
+    ...(answer.abstain === true ? { abstain: true } : {}),
+    ...(top !== undefined ? { topProbability: top } : {}),
+    ...(typeof answer.decision_digest === "string" && answer.decision_digest ? { digest: answer.decision_digest } : {}),
+  };
+}
+
 /** One answer, read strictly: an answer missing the field its type promises is a failure, not a guess. */
 function answerOf(name: string, raw: unknown): DecideAnswer {
   const answer = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
@@ -130,6 +155,7 @@ function answerOf(name: string, raw: unknown): DecideAnswer {
       choice: answer.choice,
       confidence: num(answer.confidence) ?? 0,
       probabilities: numbers(answer.probabilities),
+      ...signalsOf(answer),
     };
   }
   const score = num(answer.score);
@@ -142,10 +168,11 @@ function answerOf(name: string, raw: unknown): DecideAnswer {
       ...(typeof answer.legend === "object" && answer.legend !== null
         ? { legend: answer.legend as Record<string, string> }
         : {}),
+      ...signalsOf(answer),
     };
   }
   const yes = num(answer.noul);
-  if (answer.type === "noul" && yes !== undefined) return { type: "noul", noul: yes };
+  if (answer.type === "noul" && yes !== undefined) return { type: "noul", noul: yes, ...signalsOf(answer) };
   throw new Error(`the decide endpoint's answer to "${name}" is not an answer this framework reads`);
 }
 
@@ -165,7 +192,7 @@ export async function decideWire(request: DecideRequest): Promise<Decided> {
   const payload = (await response.json()) as {
     model?: string;
     answers?: Record<string, unknown>;
-    usage?: { input_tokens?: number; output_tokens?: number };
+    usage?: { input_tokens?: number; output_tokens?: number; reused_tokens?: number };
   };
   const answers: Record<string, DecideAnswer> = {};
   for (const name of Object.keys(request.questions)) {
@@ -177,6 +204,10 @@ export async function decideWire(request: DecideRequest): Promise<Decided> {
   return {
     model: payload.model ?? request.model,
     answers,
-    usage: { inputTokens: payload.usage?.input_tokens ?? 0, outputTokens: payload.usage?.output_tokens ?? 0 },
+    usage: {
+      inputTokens: payload.usage?.input_tokens ?? 0,
+      outputTokens: payload.usage?.output_tokens ?? 0,
+      ...(num(payload.usage?.reused_tokens) !== undefined ? { reusedTokens: payload.usage!.reused_tokens! } : {}),
+    },
   };
 }

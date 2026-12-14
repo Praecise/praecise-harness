@@ -9,7 +9,30 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-14
+
+### Added
+
+- What a decision endpoint says about its own answer is kept: `abstain`, `top_probability` and `decision_digest` on
+  every answer, and `reused_tokens` in the usage. A decision carries `topProbability` and `digest` where the endpoint
+  gives them. An endpoint that says none of it is read exactly as before.
+- `DecisionAbstained`: `decide` and `probability` raise it when the endpoint abstained, so an unsure answer is never
+  handed back as a choice. It carries what the endpoint leaned to. On the ladder, a judge that abstains sends the
+  answer up (`needsStronger` returns `abstained: true`).
+- `DecideStep.review` (and on `branchOn`): an abstained decision waits at the gate `<id>:review` for a person. An
+  approval releases the option they were shown, recorded with `reviewed: true`; a decision that differs when the run
+  continues is put to review again; `within` limits how long the review may take. Runs record an `abstained` event.
+- `groupDecisions` and the config's `decisions: { group, most }`: decisions about an equal state that are ready together
+  go in one request, and each records the `group` it was asked in. Off by default.
+- `askQuote`, `choosePath`, `quoteStale`, `evidenceId`: ask an endpoint that quotes what a set of decisions would cost
+  now, by path, and choose within a deadline and a memory limit. The request carries an identifier and token counts,
+  never the text. An endpoint that does not quote is not an error.
+- `Decision.checkTokens`, `yieldOf` and `Ledger.recent`: what an agent's checks cost and whether they fixed anything.
+
 ### Changed
+
+- A `decide` step whose endpoint abstains now fails the run before any branch is taken, where it used to take the
+  endpoint's top option. Endpoints that never abstain are unaffected. Give the step `review` to have a person decide.
 
 - Releases publish through npm trusted publishing: `release.yml` runs on Node 24, sends no token, and npm records
   provenance (a signed link from the tarball to the commit and workflow). It refuses a tag that does not match

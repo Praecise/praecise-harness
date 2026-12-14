@@ -281,6 +281,7 @@ export type { ProvGraph } from "./workflow/provenance.js";
 export {
   BuiltinHarness,
   Ledger,
+  yieldOf,
   authorityOf,
   // The endpoint registry. Exported because the whole point of opening it was that a
   // vendor outside the shipped shapes should not require a fork — and a registry that
@@ -318,6 +319,13 @@ export {
   decide,
   decides,
   deciderFor,
+  DecisionAbstained,
+  groupDecisions,
+  // What a set of decisions would cost on the endpoint now, where the endpoint quotes.
+  askQuote,
+  choosePath,
+  evidenceId,
+  quoteStale,
   needsStronger,
   pickEndpoint,
   pickRung,
@@ -400,6 +408,11 @@ export type {
   DecideQuestion,
   DecideSpec,
   DecidedChoice,
+  DecisionGroup,
+  PathQuote,
+  PlanRequest,
+  Quote,
+  QuotePath,
   Delegate,
   // What `AskOptions.approve` is asked: a call the authority allows only with approval.
   StepUp,

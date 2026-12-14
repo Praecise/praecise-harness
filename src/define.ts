@@ -374,6 +374,17 @@ export interface DecideStep extends StepBase {
   state: Ref | Record<string, unknown>;
   /** The options, or each with what it means. */
   options: string[] | Record<string, string>;
+  /**
+   * What happens when the endpoint abstains: it answered, and said the answer is too unsure
+   * to act on. Absent, the step fails and the run stops before any branch is taken. With
+   * `review`, the run waits at a gate named `<id>:review` for a person, who is shown what
+   * the endpoint leaned to; an approval releases that option, marked `reviewed`, and a
+   * rejection ends the run. The approval releases what the reviewer was shown: if the endpoint
+   * leans elsewhere, or gives another digest, when the run continues, it is put to review again. `within` is how many
+   * seconds the review may take: an approval that arrives later releases nothing and the
+   * step fails.
+   */
+  review?: true | { within?: number; requires?: { quorum?: number } };
 }
 
 /** Branch on a value. */
@@ -1988,6 +1999,15 @@ export interface AppConfig {
   /** Where durable state lives. Default `.praecise`. */
   stateDir?: string;
   limits?: Limits;
+  /**
+   * How decisions are asked. `group: true` sends decisions about the same state that are
+   * ready together in one request, so an endpoint that reuses its work on a shared state
+   * does it once; each decision records the group it was asked in. Off by default: an
+   * endpoint may answer a question a little differently beside others than alone, so a
+   * decision that has to replay exactly is asked alone. `most` caps the questions in one
+   * request (16).
+   */
+  decisions?: { group?: boolean; most?: number };
   /**
    * Refuse where the framework would otherwise be friendly. Off by default; the
    * `PRAECISE_STRICT` environment variable turns it on where this says nothing,

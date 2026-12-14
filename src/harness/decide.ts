@@ -15,7 +15,7 @@ import type { DecideStep, ModelProvider, Quality, Step, WhenStep } from "../defi
 import { chooseDeciders, type Env } from "../compile/models.js";
 import { backoff, BACKOFF_MS, PATIENCE_MS, RETRIES, transient } from "./retry.js";
 import { ProviderError } from "./types.js";
-import { decideWire, type Decided, type DecideQuestion } from "./wire/decide.js";
+import { decideWire, type Decided, type DecideAnswer, type DecideQuestion } from "./wire/decide.js";
 
 /** What a decider is asked: one state, named questions. Every question sees the same state. */
 export interface DecideCall {
@@ -102,6 +102,158 @@ export interface DecidedChoice<Option extends string = string> {
   probabilities: Record<string, number>;
   confidence: number;
   model: string;
+  /** How likely the top option was, where the endpoint says. */
+  topProbability?: number;
+  /** The endpoint's digest of this decision, where it gives one: what an approval or a replay binds to. */
+  digest?: string;
+  /** Set when the decision was asked in one request with others about the same state. */
+  group?: DecisionGroup;
+  /** Set when the endpoint abstained and a person released the choice. */
+  reviewed?: true;
+}
+
+/** The request several decisions shared: an id for it, and the questions asked in it. */
+export interface DecisionGroup {
+  id: string;
+  size: number;
+}
+
+/**
+ * The endpoint answered and said the answer is too unsure to act on.
+ *
+ * Raised by `decide` and `probability`, so an unsure answer cannot be taken as a choice by
+ * a caller that did not look. What the endpoint said is on the error: a caller that wants
+ * to go on anyway reads it there, on purpose.
+ */
+export class DecisionAbstained extends Error {
+  /** The option the endpoint leaned to, for a choice. Not a decision. */
+  readonly leaning?: string;
+  /** The probability of yes, for a yes-or-no question. */
+  readonly yes?: number;
+  readonly probabilities: Record<string, number>;
+  readonly confidence?: number;
+  readonly topProbability?: number;
+  readonly digest?: string;
+  readonly model: string;
+  readonly group?: DecisionGroup;
+  constructor(answer: DecideAnswer, model: string, group?: DecisionGroup) {
+    const top = answer.topProbability;
+    super(
+      `the decide endpoint abstained${top !== undefined ? `: its top option was ${(top * 100).toFixed(1)}% likely` : ""}`,
+    );
+    this.name = "DecisionAbstained";
+    if (answer.type === "choice") this.leaning = answer.choice;
+    if (answer.type === "noul") this.yes = answer.noul;
+    this.probabilities = answer.type === "noul" ? { yes: answer.noul, no: 1 - answer.noul } : answer.probabilities;
+    if (answer.type !== "noul") this.confidence = answer.confidence;
+    if (top !== undefined) this.topProbability = top;
+    if (answer.digest !== undefined) this.digest = answer.digest;
+    this.model = model;
+    if (group) this.group = group;
+  }
+}
+
+/** The group an answer came back in, where the decider grouped it. */
+type Grouped = Decided & { group?: DecisionGroup };
+
+/**
+ * A decider that sends decisions about the same state in one request.
+ *
+ * Calls that arrive in the same turn of the event loop and carry an equal state become one
+ * request with one question each, so an endpoint that reuses its work on a shared state does
+ * it once. Each caller gets its own answer back, marked with the group it was asked in, and
+ * a failure of the request is every caller's failure.
+ *
+ * Off unless asked for. An endpoint may answer a question a little differently beside others
+ * than alone, and a decision held to a threshold can change with it, so a decision that has
+ * to replay exactly is asked alone.
+ */
+export function groupDecisions(decider: Decider, options: { most?: number } = {}): Decider {
+  const most = Math.max(2, options.most ?? 16);
+  type Waiting = { call: DecideCall; done: (d: Decided) => void; failed: (e: unknown) => void };
+  const pending = new Map<string, Waiting[]>();
+  let nextGroup = 0;
+
+  /** Ask alone, and hand the caller whatever came of it. Never rejects. */
+  const alone = async (at: Waiting): Promise<void> => {
+    try {
+      at.done(await decider(at.call));
+    } catch (error) {
+      at.failed(error);
+    }
+  };
+
+  /** Ask for everyone waiting on one state in one request. Never rejects. */
+  const together = async (waiting: Waiting[]): Promise<void> => {
+    // Names are the callers' own, so two callers may use the same one: each question is
+    // asked under a name of its place in the request, and handed back under the caller's.
+    const questions: Record<string, DecideQuestion> = {};
+    const places: { at: Waiting; name: string; as: string }[] = [];
+    for (const at of waiting) {
+      for (const [name, question] of Object.entries(at.call.questions)) {
+        const as = `q${places.length}`;
+        questions[as] = question;
+        places.push({ at, name, as });
+      }
+    }
+    const group: DecisionGroup = { id: `g${Date.now().toString(36)}${(nextGroup++).toString(36)}`, size: places.length };
+    const stop = new AbortController();
+    let listening = waiting.length;
+    for (const at of waiting) {
+      // The request stops only when nobody is left waiting for it.
+      const signal = at.call.signal;
+      if (!signal) {
+        listening = Number.POSITIVE_INFINITY;
+        continue;
+      }
+      signal.addEventListener(
+        "abort",
+        () => {
+          listening -= 1;
+          if (listening <= 0) stop.abort(signal.reason);
+        },
+        { once: true },
+      );
+    }
+    try {
+      const decided = await decider({ state: waiting[0]!.call.state, questions, signal: stop.signal });
+      for (const at of waiting) {
+        const answers: Record<string, DecideAnswer> = {};
+        for (const place of places) if (place.at === at) answers[place.name] = decided.answers[place.as]!;
+        at.done({ model: decided.model, answers, usage: decided.usage, group } as Grouped);
+      }
+    } catch (error) {
+      for (const at of waiting) at.failed(error);
+    }
+  };
+
+  const flush = (key: string) => {
+    const waiting = pending.get(key);
+    pending.delete(key);
+    if (!waiting?.length) return;
+    void (waiting.length === 1 ? alone(waiting[0]!) : together(waiting));
+  };
+
+  return (call) =>
+    new Promise<Decided>((done, failed) => {
+      const at: Waiting = { call, done, failed };
+      let key: string;
+      try {
+        key = JSON.stringify(call.state) ?? "undefined";
+      } catch {
+        // A state that cannot be compared is asked alone.
+        void alone(at);
+        return;
+      }
+      const waiting = pending.get(key);
+      if (waiting) {
+        waiting.push(at);
+        if (waiting.reduce((n, w) => n + Object.keys(w.call.questions).length, 0) >= most) flush(key);
+        return;
+      }
+      pending.set(key, [at]);
+      setTimeout(() => flush(key), 0);
+    });
 }
 
 /** `decide` as an agent's function or an app is handed it: bound to the endpoint, taking only the question. */
@@ -132,15 +284,20 @@ export async function decide<Option extends string = string>(
     ...(spec.signal ? { signal: spec.signal } : {}),
   });
   const answer = decided.answers[QUESTION];
+  const group = (decided as Grouped).group;
   if (answer?.type !== "choice") throw new Error("the decide endpoint did not answer with a choice");
   if (!offered.includes(answer.choice)) {
     throw new Error(`the decide endpoint chose "${answer.choice}", which is not one of ${offered.join(", ")}`);
   }
+  if (answer.abstain) throw new DecisionAbstained(answer, decided.model, group);
   return {
     choice: answer.choice as Option,
     probabilities: answer.probabilities,
     confidence: answer.confidence,
     model: decided.model,
+    ...(answer.topProbability !== undefined ? { topProbability: answer.topProbability } : {}),
+    ...(answer.digest !== undefined ? { digest: answer.digest } : {}),
+    ...(group ? { group } : {}),
   };
 }
 
@@ -161,6 +318,7 @@ export async function probability(
   });
   const answer = decided.answers[QUESTION];
   if (answer?.type !== "noul") throw new Error("the decide endpoint did not answer with a yes-or-no probability");
+  if (answer.abstain) throw new DecisionAbstained(answer, decided.model, (decided as Grouped).group);
   return answer.noul;
 }
 
@@ -176,13 +334,20 @@ export const ESCALATE_ABOVE = 0.5;
 export async function needsStronger(
   decider: Decider,
   turn: { asked: string; answer: string; above?: number; signal?: AbortSignal },
-): Promise<{ escalate: boolean; probability: number }> {
-  const p = await probability(decider, {
-    state: { request: turn.asked, answer: turn.answer },
-    instructions:
-      "Is this answer wrong, incomplete or unreliable enough that a stronger model should answer the request instead?",
-    ...(turn.signal ? { signal: turn.signal } : {}),
-  });
+): Promise<{ escalate: boolean; probability: number; abstained?: true }> {
+  let p: number;
+  try {
+    p = await probability(decider, {
+      state: { request: turn.asked, answer: turn.answer },
+      instructions:
+        "Is this answer wrong, incomplete or unreliable enough that a stronger model should answer the request instead?",
+      ...(turn.signal ? { signal: turn.signal } : {}),
+    });
+  } catch (error) {
+    // A judge that cannot tell is not a judge that said the answer is sound: it goes up.
+    if (error instanceof DecisionAbstained) return { escalate: true, probability: error.yes ?? 0.5, abstained: true };
+    throw error;
+  }
   return { escalate: p >= (turn.above ?? ESCALATE_ABOVE), probability: p };
 }
 
@@ -256,6 +421,8 @@ export function branchOn(spec: {
   options?: string[] | Record<string, string>;
   otherwise?: Step[];
   after?: string[];
+  /** What happens when the endpoint abstains. See `DecideStep.review`. */
+  review?: DecideStep["review"];
 }): [DecideStep, WhenStep] {
   return [
     {
@@ -263,6 +430,7 @@ export function branchOn(spec: {
       decide: spec.decide,
       state: spec.state,
       options: spec.options ?? Object.keys(spec.is),
+      ...(spec.review ? { review: spec.review } : {}),
       ...(spec.after ? { after: spec.after } : {}),
     },
     {

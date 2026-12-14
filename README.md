@@ -1959,6 +1959,105 @@ const { ask } = await pickRung(app.decide, { state: input });
 await app.ask("support", input, ask); // { floor: "best", ceiling: "best" }
 ```
 
+### When the endpoint is not sure
+
+An endpoint may say three things about its own answer, and all three are kept
+when it does: `abstain` (the answer is too unsure to act on), `top_probability`
+and `decision_digest`, a digest binding the answer to the weights, the state,
+the question and the probabilities. A decision the endpoint stood by carries
+`topProbability` and `digest` beside the choice.
+
+An abstained answer is never handed back as a choice. `decide` and `probability`
+raise `DecisionAbstained`, which carries what the endpoint leaned to, so a
+caller that goes on anyway does it on purpose:
+
+```ts
+try {
+  const taken = await app.decide({ state: ticket, options: ["refund", "exchange"] });
+} catch (error) {
+  if (error instanceof DecisionAbstained) {
+    error.leaning;        // "exchange": what it leaned to, not a decision
+    error.topProbability; // 0.52
+  }
+}
+```
+
+On the ladder, a judge that abstains sends the answer up: a judge that cannot
+tell has not said the answer is sound.
+
+In a workflow, an abstained `decide` step fails the run before any branch is
+taken, and the run's events record what the endpoint leaned to. Give the step
+`review` to have a person decide instead:
+
+```ts
+...branchOn({
+  id: "kind",
+  decide: "What does the customer want?",
+  state: "{{message}}",
+  is: { refund: [...], exchange: [...] },
+  review: { within: 3600 },
+}),
+```
+
+The run then waits at a gate named `kind:review`, showing what the endpoint
+leaned to and how likely it was. An approval releases that option, recorded with
+`reviewed: true`; a rejection ends the run with no branch taken. The approval
+releases only what the reviewer was shown: if the endpoint leans elsewhere or
+gives another digest when the run continues, the decision is put to review
+again. `within` is how many seconds the review may take; an approval that comes
+later releases nothing and the step fails. The time is checked when the run
+continues, so nothing ends a waiting run by itself when the time passes.
+
+### Several decisions about one state
+
+An endpoint that reuses its work on a shared state can answer several questions
+about it for little more than one. `decisions: { group: true }` in
+`praecise.config.ts` sends decisions about an equal state that are ready in the
+same turn in one request, and gives each caller its own answer, marked with the
+`group` it was asked in (`{ id, size }`), which a `decide` step records in the
+run. `most` caps the questions in one request (16). `groupDecisions(decider)`
+does the same for a decider of your own.
+
+It is off unless asked for. An endpoint may answer a question a little
+differently beside others than alone, and a choice held to a threshold can
+change with it, so a decision that has to replay exactly is asked alone.
+
+### What a decision would cost
+
+Where the endpoint serves it, `askQuote` asks what a set of questions would cost
+on that machine now, by the way they are run: each in its own request, together
+with the state saved and restored, or together with the state kept in place.
+
+```ts
+const quote = await askQuote(endpoint, {
+  evidence: evidenceId(tenant, ticket), // an identifier; the text is never sent
+  stateVersion: ticket.version,
+  stateTokens: 2000,
+  questionTokens: [120, 90, 140],
+  deadlineMs: 3000,
+});
+const path = quote && choosePath(quote, { nowMs: Date.now(), stateVersion: ticket.version });
+```
+
+A quote gives the time in the queue, and for each path the tokens processed, the
+time to run and the memory held, with when the quote runs out. `choosePath`
+takes the cheapest path that meets the deadline within the memory and paths the
+caller allows, and nothing from a quote that has run out, was made for another
+version of the evidence, or says to come back later. It is optional on both
+sides: an endpoint that does not quote answers 404, 405 or 501 and `askQuote`
+returns nothing, so the same app runs on an ordinary endpoint. A quote reserves
+nothing and changes no rule; approvals and limits stay where they were.
+
+### What checks cost and what they bought
+
+The routing ledger records the tokens spent deciding on each request
+(`checkTokens`): the samples, the judge and the second answers. `yieldOf` reads
+decisions back (`ledger.recent(agent)`) and says how many requests paid for a
+check, how many climbs fixed something that was demonstrably broken, how many
+bought nothing, and the tokens spent per fix. A fix is counted only where one
+can be shown; an answer that changed, or two models that agreed, is not counted
+as a success.
+
 ## Work that outlives a connection
 
 Three callers can start work here and come back for it later:

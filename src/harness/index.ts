@@ -139,6 +139,7 @@ export { McpClient, collectTools, splitToolName, toolName } from "./mcp.js";
 export {
   EXPLORATION,
   Ledger,
+  yieldOf,
   barFor,
   consensusOf,
   difficultyOf,
@@ -157,13 +158,17 @@ export {
   decide,
   decides,
   deciderFor,
+  DecisionAbstained,
+  groupDecisions,
   needsStronger,
   pickEndpoint,
   pickRung,
   probability,
   ESCALATE_ABOVE,
 } from "./decide.js";
-export type { Decide, Decider, DecideCall, DecideSpec, DecidedChoice, Routed } from "./decide.js";
+export type { Decide, Decider, DecideCall, DecideSpec, DecidedChoice, DecisionGroup, Routed } from "./decide.js";
+export { askQuote, choosePath, evidenceId, quoteStale, quoteUrl } from "./quote.js";
+export type { PathQuote, PlanRequest, Quote, QuotePath } from "./quote.js";
 export { decideWire } from "./wire/decide.js";
 export type {
   ChoiceQuestion,

@@ -114,6 +114,10 @@ every shape a provider speaks is spoken correctly, not that a provider is named.
 | 4.9 | A workflow step that waits for an outside event, continued once, with a timeout | built | `WaitStep`, `App.signal`. The timeout fires while a process holds the app; exactly-once holds within one process. |
 | 4.10 | Scheduled runs: a clock is a source, by interval or cron expression, with a stated catch-up rule | built | `schedule.ts` `clock` |
 | 4.12 | A `decide` step and `branchOn`: a typed choice recorded in the run, so a resume does not ask again | built | `DecideStep`, `branchOn`, `App.decide`, `FunctionRunOptions.decide` |
+| 4.12a | An abstained decision is never taken as a choice: `DecisionAbstained`; a workflow stops before the branch, or waits for a person's review bound to what they were shown, with a time limit | built | `DecisionAbstained`, `DecideStep.review` |
+| 4.12b | Decisions about one state asked in one request, each recorded with its group; off by default | built | `groupDecisions`, config `decisions.group` |
+| 4.12c | A quote for a set of decisions from an endpoint that serves one: queue, runtime and memory by path, with an expiry; the request carries no text | built (client; needs an endpoint that quotes) | `askQuote`, `choosePath`, `evidenceId` |
+| 4.12d | What checks cost and bought, from the routing ledger | built | `Decision.checkTokens`, `yieldOf`, `Ledger.recent` |
 | 4.13 | Escalation by decision: an agent with `escalate: "decision"` has a decision endpoint judge each answer; default ladder unchanged. A router helper picks a rung or an endpoint from a decision before the call | built | `AgentSpec.escalate`, `needsStronger`, `pickRung`, `pickEndpoint`, `AskOptions.endpoint`. Not yet measured against a live decision model. |
 | 4.11 | One agent replaced, added or removed in a running app; requests under way finish on the plan they started with | built | `App.replace`, `App.add`, `App.remove` |
 

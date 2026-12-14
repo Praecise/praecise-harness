@@ -42,6 +42,7 @@ import {
 } from "../define.js";
 import { shapedFor } from "../compile/plan.js";
 import { addCost, money, spentIn, unpriced } from "../harness/cost.js";
+import { DecisionAbstained } from "../harness/decide.js";
 import { COST_ATTRIBUTE, COST_CURRENCY_ATTRIBUTE } from "../harness/trace.js";
 import { Gate } from "../gate.js";
 import type { AskCaller, Harness } from "../harness/types.js";
@@ -843,9 +844,55 @@ async function runStep(
     }
     const what = String(interpolate(step.decide, scope, `step "${id}"`) ?? "");
     const state = interpolate(step.state, scope, `step "${id}"`);
-    output = await ctx.gate.run(() =>
-      deps.decide!({ state, options: step.options, instructions: what, signal: ctx.stop.signal }),
-    );
+    try {
+      output = await ctx.gate.run(() =>
+        deps.decide!({ state, options: step.options, instructions: what, signal: ctx.stop.signal }),
+      );
+    } catch (err) {
+      if (!(err instanceof DecisionAbstained)) throw err;
+      const leaning = err.leaning ?? "";
+      const said = `leaned to "${leaning}"${err.topProbability !== undefined ? ` at ${(err.topProbability * 100).toFixed(1)}%` : ""}`;
+      run.events.push({ step: id, at: Date.now(), kind: "abstained", detail: `${said}${err.digest ? `, decision ${err.digest}` : ""}` });
+      if (!step.review) {
+        throw new Error(
+          `step "${id}" could not decide: the endpoint abstained (${said}). No branch was taken. ` +
+            `Give the step \`review\` to have a person release or reject it.`,
+          { cause: err },
+        );
+      }
+      const review = step.review === true ? {} : step.review;
+      const gate = `${id}:review`;
+      const until = review.within !== undefined ? ((run.deadlines ??= {})[gate] ??= Date.now() + review.within * 1000) : undefined;
+      const shown = run.reviews?.[gate];
+      const same = shown !== undefined && shown.leaning === leaning && shown.digest === err.digest;
+      const released = same
+        ? (run.approvals ?? []).filter((a) => a.step === gate && a.approved !== false && a.at >= shown.at)
+        : [];
+      if (!released.length) {
+        if (until !== undefined && Date.now() > until) {
+          throw new Error(`step "${id}" could not decide and nobody reviewed it in ${review.within} s. No branch was taken.`, { cause: err });
+        }
+        if (!same) (run.reviews ??= {})[gate] = { leaning, ...(err.digest !== undefined ? { digest: err.digest } : {}), at: Date.now() };
+        throw new Suspend(
+          gate,
+          `The decision "${what}" is unsure: the endpoint ${said}. Approve to take "${leaning}", or reject to stop the run.`,
+          review.requires,
+        );
+      }
+      if (until !== undefined && released.every((a) => a.at > until)) {
+        throw new Error(`step "${id}" was reviewed after its ${review.within} s ran out. No branch was taken.`, { cause: err });
+      }
+      output = {
+        choice: leaning,
+        probabilities: err.probabilities,
+        confidence: err.confidence ?? 0,
+        model: err.model,
+        ...(err.topProbability !== undefined ? { topProbability: err.topProbability } : {}),
+        ...(err.digest !== undefined ? { digest: err.digest } : {}),
+        ...(err.group ? { group: err.group } : {}),
+        reviewed: true,
+      };
+    }
   } else if (isEach(step)) {
     output = await runEach(step, id, ctx, extra, scope);
   } else if (isWhen(step)) {
@@ -1802,6 +1849,7 @@ export async function forkRun(
     // about the original.
     cancelled: undefined,
     deadlines: undefined,
+    reviews: undefined,
     startedAt: at,
     updatedAt: at,
     forkedFrom: { run: original.id, after: order[cut] },

@@ -14,7 +14,7 @@ import { cloudEvent, type CloudEvent } from "./events.js";
 import { Notifier, type Notify } from "./notify.js";
 import { diskBlobs, type BlobStore } from "./blobs.js";
 import { embedderFor, type Embedder } from "./harness/embed.js";
-import { decides, deciderFor, type Decide, type Decider } from "./harness/decide.js";
+import { decides, deciderFor, groupDecisions, type Decide, type Decider } from "./harness/decide.js";
 import { rerankerFor } from "./harness/rerank.js";
 import { openTicket, selvesFrom, type SelfProvider, type SelfVerdict, type SelvesRuntime } from "./harness/selves.js";
 import { readFile } from "node:fs/promises";
@@ -636,12 +636,17 @@ export class App {
     );
 
     const embedder = options.embedder ?? embedderFor(project.config.models, env, fetchImpl);
-    const decider =
+    const asks =
       options.decider ??
       deciderFor(project.config.models, env, fetchImpl, {
         retries: project.config.limits?.retries,
         retryDelay: project.config.limits?.retryDelay,
       });
+    const grouping = project.config.decisions;
+    const decider =
+      asks && grouping?.group
+        ? groupDecisions(asks, grouping.most !== undefined ? { most: grouping.most } : {})
+        : asks;
     // The same places the runtime keeps an agent's memory in, read from here.
     const keeping = new Keeping({ stateDir: stateDirFor(root, project.config), cipher: options.memory, stores, embedder });
 

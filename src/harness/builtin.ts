@@ -1461,6 +1461,7 @@ export class BuiltinHarness implements Harness {
         after,
         changed,
         settled: index,
+        ...(usage.decidingTokens > 0 ? { checkTokens: usage.decidingTokens } : {}),
       })
       .catch(() => note("could not record what the router chose"));
 
