@@ -10,6 +10,7 @@
  * not a feature of that wire; it is a gap in the rest.
  */
 
+import { onPraeciseAI } from "../../compile/cloud-models.js";
 import type { Attachment, ChatRequest, Stop } from "../types.js";
 import { ProviderError } from "../types.js";
 import { events } from "./sse.js";
@@ -182,6 +183,7 @@ export async function send(
   clock.arm();
   try {
     const response = await endpoint.fetch(url, {
+      ...(onPraeciseAI(endpoint.baseUrl) ? { redirect: "error" } : {}),
       method: init.method ?? (init.body === undefined ? "GET" : "POST"),
       headers: { ...init.headers, ...endpoint.headers },
       ...(init.body === undefined ? {} : { body: init.body }),

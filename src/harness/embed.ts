@@ -12,6 +12,7 @@
  * had is never a reason to lose the memory: the text path is still there underneath.
  */
 
+import { onPraeciseAI } from "../compile/cloud-models.js";
 import type { ModelProvider } from "../define.js";
 import { chooseProviders, type Env } from "../compile/models.js";
 import { ProviderError } from "./types.js";
@@ -41,11 +42,12 @@ export function embedderFor(
   const { provider, apiKey, baseUrl } = chosen;
   const url = `${baseUrl.replace(/\/+$/, "")}/embeddings`;
 
-  return async (texts, signal) => {
-    if (!texts.length) return [];
+  const cloud = onPraeciseAI(baseUrl);
+  const batch: Embedder = async (texts, signal) => {
     const credential = provider.credentialHeader ?? "authorization";
     const response = await fetchImpl(url, {
       method: "POST",
+      ...(cloud ? { redirect: "error" } : {}),
       headers: {
         ...(apiKey ? { [credential]: provider.credentialHeader ? apiKey : `Bearer ${apiKey}` } : {}),
         "content-type": "application/json",
@@ -64,6 +66,16 @@ export function embedderFor(
     const vectors = rows.map((row) => row.embedding ?? []);
     if (vectors.length !== texts.length || vectors.some((vector) => !vector.length)) {
       throw new Error(`the endpoint returned ${vectors.length} embedding(s) for ${texts.length} text(s)`);
+    }
+    return vectors;
+  };
+  return async (texts, signal) => {
+    if (!texts.length) return [];
+    if (!cloud || texts.length <= 32) return batch(texts, signal);
+    const vectors: number[][] = [];
+    for (let i = 0; i < texts.length; i += 32) {
+      signal?.throwIfAborted();
+      vectors.push(...await batch(texts.slice(i, i + 32), signal));
     }
     return vectors;
   };

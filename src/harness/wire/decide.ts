@@ -16,6 +16,7 @@
  * the request, and a refusal is a `ProviderError` that says how long to wait.
  */
 
+import { AI_ROOT, onPraeciseAI } from "../../compile/cloud-models.js";
 import type { Endpoint } from "./http.js";
 import { bearer, send } from "./http.js";
 
@@ -105,6 +106,7 @@ export interface DecideRequest extends Endpoint {
 
 /** Where this surface lives, given whatever base URL an app configured. A base naming a version is used as it stands. */
 export function urlFor(baseUrl: string): string {
+  if (onPraeciseAI(baseUrl)) return AI_ROOT + "/decisions";
   const root = baseUrl.replace(/\/+$/, "");
   return /\/v\d[^/]*$/.test(root) ? `${root}/systemone` : `${root}/v1/systemone`; // no-v1: third-party (model provider wire)
 }
@@ -178,10 +180,13 @@ function answerOf(name: string, raw: unknown): DecideAnswer {
 
 /** Ask the questions once, on a clock. Retrying is the caller's, as it is for a conversation. */
 export async function decideWire(request: DecideRequest): Promise<Decided> {
+  const cloud = onPraeciseAI(request.baseUrl);
   const body = {
     ...request.body,
     model: request.model,
-    state: request.state,
+    ...(cloud
+      ? { input: typeof request.state === "string" ? request.state : JSON.stringify(request.state) }
+      : { state: request.state }),
     questions: Object.fromEntries(Object.entries(request.questions).map(([name, q]) => [name, wireQuestion(q)])),
   };
   const response = await send(DECIDE, request, urlFor(request.baseUrl), {
@@ -192,7 +197,7 @@ export async function decideWire(request: DecideRequest): Promise<Decided> {
   const payload = (await response.json()) as {
     model?: string;
     answers?: Record<string, unknown>;
-    usage?: { input_tokens?: number; output_tokens?: number; reused_tokens?: number };
+    usage?: { input_tokens?: number; output_tokens?: number; reused_tokens?: number; prompt_tokens?: number; completion_tokens?: number };
   };
   const answers: Record<string, DecideAnswer> = {};
   for (const name of Object.keys(request.questions)) {
@@ -205,8 +210,8 @@ export async function decideWire(request: DecideRequest): Promise<Decided> {
     model: payload.model ?? request.model,
     answers,
     usage: {
-      inputTokens: payload.usage?.input_tokens ?? 0,
-      outputTokens: payload.usage?.output_tokens ?? 0,
+      inputTokens: payload.usage?.input_tokens ?? payload.usage?.prompt_tokens ?? 0,
+      outputTokens: payload.usage?.output_tokens ?? payload.usage?.completion_tokens ?? 0,
       ...(num(payload.usage?.reused_tokens) !== undefined ? { reusedTokens: payload.usage!.reused_tokens! } : {}),
     },
   };
