@@ -9,6 +9,10 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+- Connect Harness to Praecise AI for managed chat, typed decisions and optional
+  memory embeddings. Recognise Cloud project keys only at their assigned address.
+  Keep app-defined providers and custom gateways in control of their own credentials.
+
 ## 1.5.0 - 2026-12-14
 
 ### Added

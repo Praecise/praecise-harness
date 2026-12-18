@@ -13,6 +13,7 @@
  */
 
 import type { ModelProvider, Quality } from "../define.js";
+import { AI_CHAT, onPraeciseAI } from "./cloud-models.js";
 import { ROOM } from "../harness/budget.js";
 import { priceFor, type Price } from "../harness/cost.js";
 import { DECIDE } from "../harness/wire/decide.js";
@@ -81,18 +82,24 @@ export interface Rung {
   room: number;
 }
 
-const GATEWAY = "https://gateway.praecise.ai";
+// An explicit alternate gateway keeps the short quality names it has always taken.
+const CUSTOM: ModelProvider = { speaks: "chat", fast: "fast", balanced: "balanced", best: "best" };
 
 /**
  * Praecise Cloud takes the rung by name and decides the rest. That is the whole
  * point of it: one key, no model ids to keep current, and the choice of what
  * runs happens where it can be changed without a deploy.
  */
-const CLOUD: Required<Pick<ModelProvider, "speaks" | "fast" | "balanced" | "best">> = {
+const CLOUD: ModelProvider = {
   speaks: "chat",
-  fast: "fast",
-  balanced: "balanced",
-  best: "best",
+  fast: "praecise-ai-fast",
+  balanced: "praecise-ai-balanced",
+  best: "praecise-ai-best",
+  takes: ["image"],
+  room: 1_048_576,
+  batch: false,
+  uploads: false,
+  cache: false,
 };
 
 export interface Chosen {
@@ -163,20 +170,39 @@ export function chooseProviders(
   // appended to one that did. An app naming its own endpoints has said where its work
   // goes, and quietly adding another vendor to the end of that list would send requests
   // somewhere the config never mentions.
-  if (reachable.length || deciding) return reachable;
+  if (reachable.length || (deciding && entries.length)) return reachable;
 
-  const key = env.PRAECISE_API_KEY;
+  const explicit = env.PRAECISE_API_KEY?.trim();
+  const gateway = env.PRAECISE_GATEWAY_URL?.trim().replace(/\/+$/, "");
+  const custom = !!gateway && !onPraeciseAI(gateway);
+  if (deciding && custom) return [];
+  // Project credentials are only used for an otherwise unconfigured app and
+  // only at the address attached by the console. An app's own keys win.
+  const attached = !entries.length && !custom && onPraeciseAI(env.MODEL_BASE_URL ?? "")
+    && env.MODEL_API_KEY?.startsWith("prk_") ? env.MODEL_API_KEY : undefined;
+  const key = explicit || attached;
   if (!key) return [];
-  return [
-    {
-      name: "praecise",
-      provider: CLOUD,
-      apiKey: key,
-      baseUrl: (env.PRAECISE_GATEWAY_URL ?? GATEWAY).replace(/\/$/, ""),
-      credentialEnv: "PRAECISE_API_KEY",
-      viaCloud: true,
-    },
-  ];
+  // Paid Google calls require an approved personal account. A project
+  // credential has no personal approval, even when supplied as the main key.
+  const project = key.startsWith("prk_");
+  if (project && (custom || deciding)) return [];
+  const memory = env.PRAECISE_AI_EMBEDDINGS === "1";
+  let provider: ModelProvider;
+  if (custom) provider = { ...CUSTOM };
+  else if (project) provider = {
+    speaks: "chat", fast: "praecise-chat", batch: false, cache: false, uploads: false,
+    ...(memory ? { embeds: "praecise-embed" } : {}),
+  };
+  else if (deciding) provider = { speaks: DECIDE, fast: "praecise-ai-decide" };
+  else provider = { ...CLOUD, ...(memory ? { embeds: "praecise-ai-embed" } : {}) };
+  return [{
+    name: "praecise",
+    provider,
+    apiKey: key,
+    baseUrl: custom ? gateway : AI_CHAT,
+    credentialEnv: explicit ? "PRAECISE_API_KEY" : "MODEL_API_KEY",
+    viaCloud: true,
+  }];
 }
 
 /** The endpoints that answer typed decisions and can be reached, in preference order. */

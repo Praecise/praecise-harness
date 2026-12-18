@@ -70,10 +70,22 @@ Put one key in `.env` and you are running:
 PRAECISE_API_KEY=...
 ```
 
-That runs the app on Praecise Cloud, which decides what each rung of the ladder
-runs on. There is nothing to choose and no model id to keep current.
-`PRAECISE_GATEWAY_URL` sends that key to another address, where the cloud is
-reached somewhere other than its public one.
+Use a [Praecise AI](https://console.praecise.cloud/ai) key with the
+`models` scope. On a Cloud deployment you can grant Praecise AI in
+**Resources**. Harness recognises the attached `MODEL_BASE_URL` and
+`MODEL_API_KEY` together. Keep these server-side.
+
+Project keys use the general `praecise-chat` and `praecise-embed` models where
+available. Paid Google models require an approved personal account. With
+that account’s key, Cloud resolves `fast`, `balanced` and `best` to the
+current models and charges the account at the selected model’s rate. The [API guide](https://platform.praecise.com/cloud/guides/models)
+lists the task names. An approved personal key also enables `app.decide` for structured decisions. Set
+`PRAECISE_AI_EMBEDDINGS=1` to let a managed app send memory text to the
+embedding model for semantic recall. Embeddings are optional and billed by usage.
+
+Declared providers take priority. `PRAECISE_GATEWAY_URL` overrides the
+address for your own `PRAECISE_API_KEY` and retains the gateway’s short
+quality names. A deployment key is used only with the Cloud endpoint.
 
 To run on your own endpoints instead, describe them in `praecise.config.ts` and
 put their keys in `.env`:

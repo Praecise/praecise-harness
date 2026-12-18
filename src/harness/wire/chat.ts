@@ -1,3 +1,4 @@
+import { onPraeciseAI } from "../../compile/cloud-models.js";
 import type { Attachment, ChatAdapter, ChatRequest, ChatResponse, Message, ToolCall } from "../types.js";
 import { ProviderError } from "../types.js";
 import { levelOf } from "./effort.js";
@@ -251,6 +252,7 @@ export const chatWire: ChatAdapter = async (request: ChatRequest): Promise<ChatR
   try {
     const response = await request.fetch(`${request.baseUrl.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
+      ...(onPraeciseAI(request.baseUrl) ? { redirect: "error" } : {}),
       headers: headersFor(request),
       // Whatever the provider declared this endpoint needs sits UNDER what the wire
       // built, so a field in a config can fill a gap the protocol does not name and

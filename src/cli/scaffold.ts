@@ -93,8 +93,8 @@ available to agents that list it under \`knows\`.
     },
     {
       path: ".env",
-      contents: `# One key and the app runs: Praecise Cloud picks the models, and the
-# ladder can reach every major one without any of them being set up here.
+      contents: `# For paid Google models, use a personal key with approval and the models scope.
+# On Cloud, grant Praecise AI in Resources for eligible general models.
 PRAECISE_API_KEY=
 
 # To run on your own endpoints instead, describe them under \`models\` in
