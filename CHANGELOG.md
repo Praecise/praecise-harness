@@ -9,6 +9,8 @@ settled; that is what the entries before 1.0.0 are.
 
 ## Unreleased
 
+- Built and tested with Node 26.15.1, TypeScript 7.1.2, Vitest 5.1.2 and oxlint 1.100. The package still runs on
+  Node 22 or newer.
 - Connect Harness to Praecise AI for managed chat, typed decisions and optional
   memory embeddings. Recognise Cloud project keys only at their assigned address.
   Keep app-defined providers and custom gateways in control of their own credentials.
